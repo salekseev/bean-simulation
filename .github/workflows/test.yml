@@ -10,13 +10,18 @@ jobs:
       matrix:
         python: ['3.10', '3.12']
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install uv
       - name: Check project resolution across supported Python versions
         run: uv lock --dry-run
+      - name: Exercise stable version and mismatched release guards
+        if: matrix.python == '3.12'
+        run: python .github/test_release.py
       - run: uv build
       - run: python -m pip install dist/*.whl
       - run: python -m unittest discover -s tests -v
@@ -46,3 +51,5 @@ jobs:
           python -m unittest discover -s tests -v
           bean-simulation run hopper.npz --backend cpu --out runs/test
           bean-simulation replay runs/test
+          bean-simulation calibrate examples/synthetic-wall.csv
+          bean-simulation run hopper.npz --backend cpu --lot examples/synthetic-lot.csv --calibration examples/synthetic-wall.csv --out runs/mixed
