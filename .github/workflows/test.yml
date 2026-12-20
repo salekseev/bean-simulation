@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  wheel:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install build && python -m build
+      - run: python -m pip install dist/*.whl
+      - run: python -m unittest discover -s tests -v
+      - run: python examples/hopper.py && beansim check hopper.npz --strict
+      - name: Static CPU contact control
+        if: matrix.python == '3.10'
+        run: |
+          python -m pip install pybullet==3.2.7
+          python -m unittest discover -s tests -v
+          beansim run hopper.npz --backend cpu --out runs/test
+          beansim replay runs/test

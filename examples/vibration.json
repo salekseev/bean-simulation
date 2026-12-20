@@ -1,0 +1,1 @@
+{"count": 4, "settle_ms": 100, "drive_ms": 150, "hold_ms": 50, "motion": {"tray": {"hz": 100, "amplitude_mm": [0, -0.1, 0.1]}}}

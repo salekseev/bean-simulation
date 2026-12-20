@@ -10,8 +10,19 @@ version = "0.1.0"
 description = "CAD-driven coffee bean flow, contact measurements and replay"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MPL-2.0"
+license = "MPL-2.0 AND MIT"
+license-files = ["LICENSE", "skills/bean-simulation/LICENSE"]
 dependencies = ["numpy>=1.24"]
+
+[project.scripts]
+beansim = "beansim.cli:main"
+
+[tool.setuptools]
+packages = ["beansim", "beansim.skills"]
+package-dir = {"" = "src", "beansim.skills" = "skills"}
+
+[tool.setuptools.package-data]
+"beansim.skills" = ["bean-simulation/*.md", "bean-simulation/LICENSE", "bean-simulation/agents/*.yaml", "bean-simulation/references/*.md"]
 
 [project.urls]
 Repository = "https://github.com/salekseev/bean-simulation"
