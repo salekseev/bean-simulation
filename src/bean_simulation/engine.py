@@ -18,7 +18,7 @@ def xpbd_wall_mu(pair_mu):
 
 
 def materials(s, mu=.35, wall_restitution=RESTITUTION):
-    # Timemore nominal pair parameters and softened beans. DEME uses SI.
+    # Nominal pair parameters and softened beans. DEME uses SI.
     bean = s.LoadMaterial(dict(E=1e7, nu=0.3, CoR=RESTITUTION, mu=BEAN_MU, Crr=ROLLING))
     wall = s.LoadMaterial(dict(E=3.5e9, nu=0.35, CoR=wall_restitution, mu=mu, Crr=ROLLING))
     for prop, val in (("mu", mu), ("Crr", ROLLING), ("CoR", wall_restitution)):

@@ -3,7 +3,7 @@
 """Geometry and measurements in millimetres, grams, seconds and XYZW quaternions."""
 import numpy as np
 
-# Timemore's nominal five-sphere bean. Keep the clump inside a 5.25 mm bounding sphere.
+# Nominal five-sphere bean, an assumption. Keep the clump inside a 5.25 mm bounding sphere.
 OFFSETS = np.array([[-2.5, 0, 0], [0, 0, 0], [2.5, 0, 0], [0, 1, 0], [0, -1, 0]])
 RADIUS = 2.75
 MASS = 0.15
