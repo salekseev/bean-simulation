@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  wheel:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install uv
+      - name: Check project resolution across supported Python versions
+        run: uv lock --dry-run
+      - name: Exercise stable version and mismatched release guards
+        if: matrix.python == '3.12'
+        run: python .github/test_release.py
+      - run: uv build
+      - run: python -m pip install dist/*.whl
+      - run: python -m unittest discover -s tests -v
+      - run: python examples/hopper.py && bean-simulation check hopper.npz --strict
+      - name: Verify lean XPBD and full Newton wheel extras separately
+        if: matrix.python == '3.12'
+        run: |
+          wheel=(dist/*.whl)
+          uv run --isolated --no-project --python 3.12 --with "${wheel[0]}[xpbd]" python - <<'PY'
+          from importlib.util import find_spec
+          from bean_simulation import xpbd
+          from bean_simulation.study import available
+          caps = available()
+          assert caps["xpbd"] and not caps["newton"]
+          assert find_spec("mujoco") is None and find_spec("mujoco_warp") is None
+          PY
+          uv run --isolated --no-project --python 3.12 --with "${wheel[0]}[newton]" python - <<'PY'
+          from bean_simulation import newton, xpbd
+          from bean_simulation.study import available
+          caps = available()
+          assert caps["xpbd"] and caps["newton"]
+          PY
+      - name: Static CPU contact control
+        if: matrix.python == '3.10'
+        run: |
+          python -m pip install pybullet==3.2.7
+          python -m unittest discover -s tests -v
+          bean-simulation run hopper.npz --backend cpu --out runs/test
+          bean-simulation replay runs/test
+          bean-simulation calibrate examples/synthetic-wall.csv
+          bean-simulation run hopper.npz --backend cpu --lot examples/synthetic-lot.csv --calibration examples/synthetic-wall.csv --out runs/mixed

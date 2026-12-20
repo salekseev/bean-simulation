@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# yaml-language-server: $schema=https://raw.githubusercontent.com/octo-sts/app/main/pkg/octosts/octosts.TrustPolicy.json
+issuer: https://token.actions.githubusercontent.com
+subject: repo:salekseev@100800/bean-simulation@1504571530:ref:refs/heads/main
+claim_pattern:
+  repository_id: "1504571530"
+  workflow_ref: 'salekseev/bean-simulation/\.github/workflows/release-please\.yaml@refs/heads/main'
+  event_name: 'push|workflow_dispatch'
+permissions:
+  contents: write
+  pull_requests: write
+  issues: write
+  metadata: read

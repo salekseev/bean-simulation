@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
+# SPDX-License-Identifier: MPL-2.0
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bean-simulation"
+version = "0.1.0"
+description = "CAD-driven coffee bean flow, contact measurements and replay"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MPL-2.0 AND MIT"
+license-files = ["LICENSE", "skills/bean-simulation/LICENSE"]
+dependencies = ["numpy>=1.24"]
+
+[project.scripts]
+bean-simulation = "bean_simulation.cli:main"
+
+[tool.setuptools]
+packages = ["bean_simulation", "bean_simulation.skills"]
+package-dir = {"" = "src", "bean_simulation.skills" = "skills"}
+
+[tool.setuptools.package-data]
+"bean_simulation.skills" = ["bean-simulation/*.md", "bean-simulation/LICENSE", "bean-simulation/agents/*.yaml", "bean-simulation/references/*.md"]
+
+[project.urls]
+Repository = "https://github.com/salekseev/bean-simulation"
+
+[project.optional-dependencies]
+cpu = ["pybullet==3.2.7"]
+xpbd = ["newton==1.9.0; python_version >= '3.11'"]
+newton = ["newton[sim]==1.9.0; python_version >= '3.11'"]
+deme = [
+    "deme==3.2.0",
+    "nvidia-cuda-cccl-cu12==12.8.90",
+    "nvidia-cuda-nvcc-cu12==12.8.93",
+    "nvidia-cuda-nvrtc-cu12==12.8.93",
+    "nvidia-cuda-runtime-cu12==12.8.90",
+    "nvidia-curand-cu12==10.3.9.90",
+]

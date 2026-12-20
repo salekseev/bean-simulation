@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Publish
+on:
+  release:
+    types: [published]
+permissions: {}
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'salekseev/bean-simulation' && !github.event.release.prerelease && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Require a matching release commit on main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python .github/check-release.py "$GITHUB_REF_NAME"
+      - name: Build and test the tagged distributions without publishing privileges
+        run: |
+          python -m pip install uv
+          uv build
+          uvx twine check --strict dist/*
+          wheel=(dist/*.whl)
+          uv run --isolated --no-project --python 3.12 --with "${wheel[0]}" python -m unittest discover -s tests -v
+          uv run --isolated --no-project --python 3.12 --with "${wheel[0]}" python -c \
+            'import os,sys; from importlib.metadata import version; sys.exit("v" + version("bean-simulation") != os.environ["GITHUB_REF_NAME"])'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bean-simulation/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: packages
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
