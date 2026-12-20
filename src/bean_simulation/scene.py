@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """Versioned scene interchange. Wall vertices are local to a world-space pivot."""
 import json

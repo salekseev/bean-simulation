@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """Self-contained two-view replay, without executing the study or loading a solver."""
 import io

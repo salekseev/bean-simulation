@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """U-channel falling towards -Y. Use with vibration.json."""
 from bean_simulation.scene import Scene
