@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """Five-sphere pours sampled every millisecond. No hardware-to-hardware contacts."""
 from math import pi, sqrt

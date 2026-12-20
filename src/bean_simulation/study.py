@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """Run matched pours. Solver errors never trigger a different contact law."""
 import ctypes

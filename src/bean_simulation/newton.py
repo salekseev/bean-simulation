@@ -88,7 +88,7 @@ class Hinge:
         index = wp.array([-round(settle/dt), 0], dtype=wp.int32, device=model.device)
 
         def step(src, dst):
-            # Same 0.4 ms speed response as the DEME drive, evaluated every substep.
+            # 0.4 ms speed response, evaluated every substep.
             wp.launch(_drive, dim=1, inputs=[index, dt, ramp, math.radians(6*rpm), limit*.001,
                                              self.inertia/.0004, src.joint_qd, control.joint_f])
             pipeline.collide(src, contacts)

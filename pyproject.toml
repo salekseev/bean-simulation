@@ -12,6 +12,17 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MPL-2.0 AND MIT"
 license-files = ["LICENSE", "skills/bean-simulation/LICENSE"]
+authors = [{name = "Stas Alekseev"}]
+keywords = ["coffee", "granular flow", "discrete element method", "DEM", "CAD", "simulation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+]
 dependencies = ["numpy>=1.24"]
 
 [project.scripts]
@@ -25,7 +36,10 @@ package-dir = {"" = "src", "bean_simulation.skills" = "skills"}
 "bean_simulation.skills" = ["bean-simulation/*.md", "bean-simulation/LICENSE", "bean-simulation/agents/*.yaml", "bean-simulation/references/*.md"]
 
 [project.urls]
+Homepage = "https://github.com/salekseev/bean-simulation"
 Repository = "https://github.com/salekseev/bean-simulation"
+Issues = "https://github.com/salekseev/bean-simulation/issues"
+Changelog = "https://github.com/salekseev/bean-simulation/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 cpu = ["pybullet==3.2.7"]

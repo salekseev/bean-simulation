@@ -1,62 +1,93 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Bean Simulation
 
-Study coffee bean flow through CAD geometry. The distribution is
-`bean-simulation`; Python code uses `import bean_simulation`.
+[![Test](https://github.com/salekseev/bean-simulation/actions/workflows/test.yml/badge.svg)](https://github.com/salekseev/bean-simulation/actions/workflows/test.yml)
+[![PyPI](https://img.shields.io/pypi/v/bean-simulation)](https://pypi.org/project/bean-simulation/)
+[![Python](https://img.shields.io/pypi/pyversions/bean-simulation)](https://pypi.org/project/bean-simulation/)
+[![License](https://img.shields.io/badge/license-MPL--2.0%20%2B%20MIT-blue)](https://github.com/salekseev/bean-simulation/blob/main/LICENSE)
 
-The NumPy core builds five-sphere and mesh beans, places seeded fills and
-measures first crossings and opposed loads. The nominal 10.5 × 7.5 × 5.5 mm,
-0.15 g bean, friction and soft contact stiffness are hypotheses, not measurements.
-Calibrate on your beans and wall material before using a result for design acceptance.
-Coordinates are millimetres, grams, seconds, +Z up and XYZW rotations.
+Study coffee bean flow through CAD hoppers, grinder inlets, rotary feeders
+and vibrating chutes. Export collision meshes and measurement disks from a
+CAD model, pour seeded beans on a GPU (DEME) or CPU (PyBullet) solver, and
+compare when each bean first crosses each disk in two design variants.
+Units are mm, g and s, +Z up, with XYZW rotations.
 
-## Install with uv
+> **Model limits.** The nominal 10.5 × 7.5 × 5.5 mm, 0.15 g bean, its
+> friction and its soft contact stiffness are hypotheses, not measurements.
+> Calibrate on your beans and wall material before using a result for
+> design acceptance.
 
-From the repository root, use [uv](https://docs.astral.sh/uv/) to install
-the CLI in an isolated tool environment. DEME needs Linux, Python 3.12
-and an NVIDIA driver supporting CUDA 12.8. PyBullet may require a C++ build.
+## Install
 
 ```sh
-uv tool install --python 3.12 '.[deme,cpu]'
+uv tool install --python 3.12 'bean-simulation[deme,cpu]'
 bean-simulation doctor
 ```
 
-Use `.[deme]` for GPU only, `.[cpu]` for static CPU pours, or `.` for
-analysis without dynamics. For a one-off check without installing a tool,
-run `uvx --from . bean-simulation check scene.npz --strict`.
+| Extra | Adds | Needs |
+|---|---|---|
+| none | scene checks, calibration, comparison, replay | NumPy |
+| `cpu` | PyBullet pours, static walls only | may need a C++ build |
+| `deme` | DEME GPU pours, static and moving walls | Linux, Python 3.12, NVIDIA driver for CUDA 12.8 |
+| `xpbd` | Newton and Warp for `bean_simulation.xpbd` | Python 3.11+, CUDA |
+| `newton` | `xpbd` plus MuJoCo Warp for `bean_simulation.newton` | Python 3.11+, CUDA |
 
-## First pour from a checkout
+In another uv project, use `uv add --python 3.12 'bean-simulation[deme,cpu]'`.
+`doctor` checks that modules and drivers are present, not numerical
+stability. Run DEME from the installed tool or a synced project: a temporary
+`uv run --with` overlay can miss DEME's JIT kernel sources.
 
-For examples and Python imports, use a project environment instead of the
-isolated tool. No activation or global install is needed. On a CPU-only
-machine, omit `--extra deme`. `--no-sync` reuses the selected extras.
+## Quickstart
+
+The examples live in the repository. Without CUDA, omit `--extra deme`.
 
 ```sh
+git clone https://github.com/salekseev/bean-simulation.git && cd bean-simulation
 uv sync --python 3.12 --extra deme --extra cpu
-uv run --no-sync bean-simulation doctor
 uv run --no-sync python examples/hopper.py
-uv run --no-sync bean-simulation inspect hopper.npz
-uv run --no-sync bean-simulation check hopper.npz --strict --json
+uv run --no-sync bean-simulation check hopper.npz --strict
 uv run --no-sync bean-simulation run hopper.npz --seeds 8 9 --out runs/baseline
 uv run --no-sync bean-simulation replay runs/baseline/8
 ```
 
-Open the resulting HTML locally. In another uv project, use
-`uv add --python 3.12 '/absolute/path/to/bean-simulation[deme,cpu]'` to import the library.
-Auto prefers DEME; only **static** walls can fall back to PyBullet. The
-result records this choice. Use `--backend deme` to require GPU or
-`--backend cpu` for an independent control. Solver failures never retry
-on a different backend. Doctor checks module and driver presence, not
-numerical stability.
+Open `runs/baseline/8/replay.html` locally. It shows commanded wall motion
+and measured centroid paths, not contact forces. Moving walls need DEME:
 
-For CUDA, use `uv sync` and `uv run --no-sync`, or the installed tool.
-In a temporary `uv run --with` overlay DEME 3.2.0 can find its Python
-module but miss its JIT kernel sources. A failed GPU run is not a CPU trial.
+```sh
+uv run --no-sync python examples/vibrating_chute.py
+uv run --no-sync bean-simulation run chute.npz --study examples/vibration.json --out runs/tray
+cad run --with "$PWD" examples/rotary_feeder.py   # needs text-to-cad
+uv run --no-sync bean-simulation run rotary.npz --study examples/rotary.json --out runs/rotor
+```
+
+## Commands
+
+Each command prints JSON and exits 1 on a failed check, 2 on an error.
+
+| Command | Does |
+|---|---|
+| `doctor` | Report the version and which solvers and CUDA driver are present. |
+| `inspect SCENE` | Validate a scene archive and summarize its walls and sensors. |
+| `check SCENE [--strict]` | List scene findings. `--strict` also fails on warnings. |
+| `run SCENE --out DIR` | Pour beans. Takes `--study`, `--seeds`, `--backend`, `--lot`, `--calibration`. |
+| `compare BASE CANDIDATE` | Candidate minus baseline first-crossing counts for matched runs. |
+| `replay RUN` | Check the archive hashes and write a self-contained `replay.html`. |
+| `calibrate CSV` | Estimate wall friction and restitution from bench trials. |
+| `skill install DIR` | Copy the agent skill into `DIR/bean-simulation`. |
+
+`--backend auto` prefers DEME; only static walls can fall back to PyBullet.
+Use `--backend cpu` deliberately, as an independent control. The result
+records the solver, and a failure never retries on another one.
+A run folder holds `scene.npz`, `trace.npz` (centroids every 1 ms) and
+`result.json`. A `--study` JSON sets phase lengths, timestep, friction and
+prescribed wall `motion`. Read the
+[scene contract](https://github.com/salekseev/bean-simulation/blob/main/skills/bean-simulation/references/cad.md)
+and the [study guide](https://github.com/salekseev/bean-simulation/blob/main/skills/bean-simulation/references/studies.md).
 
 ## Measured lots and wall calibration
 
-Omit both files for the nominal model. The example CSVs below are **synthetic
-test fixtures**, not measurements. Replace them with your own bench records.
+Without these files every bean is nominal. The example CSVs are synthetic
+test fixtures, not measurements.
 
 ```sh
 uv run --no-sync bean-simulation calibrate examples/synthetic-wall.csv
@@ -64,80 +95,40 @@ uv run --no-sync bean-simulation run hopper.npz --lot examples/synthetic-lot.csv
   --calibration examples/synthetic-wall.csv --seeds 8 9 --out runs/mixed
 ```
 
-`--lot` resamples whole `length_mm,width_mm,thickness_mm,mass_g` rows with
-replacement. Keep each bean's mass paired with its three measured spans.
-The symmetric five-sphere cross must remain connected: length ≥ width ≥
-thickness > 0, length < 3 × thickness. This model cannot reproduce a groove.
-The largest sampled bean sets feed spacing. Reports store the input hash
-and sampled rows in ID order; **sharing a result or replay shares these rows**.
-Mass totals and the settling diagnostic use individual masses.
+- `--lot` resamples whole `length_mm,width_mm,thickness_mm,mass_g` rows,
+  which need length ≥ width ≥ thickness > 0 and length < 3 × thickness.
+  Results embed the sampled rows, so **sharing a result shares them**.
+- `--calibration` reads `slide_deg,drop_mm,rebound_mm`: slopes of steady,
+  non-rolling slides at constant speed (not breakaway), and separate drops
+  with the first rebound of the centre of mass, without spin. It fits
+  median wall friction and restitution only; don't also set `mu` or
+  `wall_restitution`. Validate on separately measured discharge and loose
+  release trials, not on the calibration trials.
 
-`--calibration` reads `slide_deg,drop_mm,rebound_mm` with separate rows
-for steady, non-rolling slides and normal bounces. Use the actual wall
-finish. Record the slope from horizontal at constant sliding speed, not
-the breakaway angle. Measure vertical drop and first rebound of the center
-of mass from the contact height; reject trials involving spin. The estimates
-are median `tan(angle)` and median `sqrt(rebound/drop)`. The command reports
-sample counts and a file hash. It does not fit rolling resistance, stiffness
-or bean-to-bean contacts. Do not combine it with `mu` or `wall_restitution`
-overrides. Keep a separate measured discharge and loose release trial for
-validation; agreement on the calibration trials alone is not validation.
+## Python adapters
 
-## Move the hardware
+Device studies build on `bean_simulation.scene`, `cad`, `mesh` (grooved and
+ellipsoid beans) and `contacts` (opposed loads, pinch events). With CUDA,
+`xpbd.samples` steps a caller-built Newton model and `newton.Hinge` drives
+one mesh bean against a hinged part. Neither is a CLI backend. Read the
+[evidence limits](https://github.com/salekseev/bean-simulation/blob/main/skills/bean-simulation/references/evidence.md)
+before calling a pinch or shape effect real.
 
-```sh
-uv run --no-sync python examples/vibrating_chute.py
-uv run --no-sync bean-simulation run chute.npz --study examples/vibration.json --out runs/tray
-cad run --with "$PWD" examples/rotary_feeder.py
-uv run --no-sync bean-simulation run rotary.npz --study examples/rotary.json --out runs/rotor
-```
+## Agent skill
 
-The last example uses [text-to-cad](https://github.com/earthtojake/text-to-cad).
-Build geometry in the CAD environment, then run dynamics in the solver
-environment. The illustrative meshes are independent of any device repository.
-Read the [scene contract](skills/bean-simulation/references/cad.md) and
-[study guide](skills/bean-simulation/references/studies.md).
+`uvx bean-simulation skill install .agents/skills` installs the MIT-licensed
+[skill](https://github.com/salekseev/bean-simulation/blob/main/skills/bean-simulation/SKILL.md)
+where Cursor and the [Grok Build Agents Window](https://docs.grok.com/build/agents-window/skills#skill-directories)
+find it. It refuses to overwrite an existing skill.
 
-## Compare and inspect
+## Contributing
 
-Use `uv run --no-sync bean-simulation compare runs/baseline/8 runs/candidate/8` for candidate minus
-baseline first-crossing counts. Match seed, sensor disks, starting poses,
-solver and timing. Each fresh directory contains `scene.npz`, `trace.npz`
-and `result.json`. Sensor counts are independent, not a sum. A retained
-centroid might have missed the disk, still be falling or be trapped.
-The replay checks both archive hashes; its projections show commanded
-motion and measured centroid paths, not contact forces.
-
-`Study` accepts `count`, `seed`, `mu`, `backend`, `dt` (seconds),
-`settle_ms`, `drive_ms`, `hold_ms` and `motion`. Static walls remain
-fixed; moving walls are prescribed, not torque limited. Samples are 1 ms
-apart. The settling warning uses an assumed 1 mm equivalent energy rise
-during passive settling only; `null` means no such window.
-
-## Optional Newton adapters
-
-For Python 3.11+ device adapters, choose one extra:
-
-- `uv sync --python 3.12 --extra xpbd` installs Newton and Warp for
-  `bean_simulation.xpbd` bulk screening, without MuJoCo.
-- `uv sync --python 3.12 --extra newton` includes XPBD **and** MuJoCo Warp
-  for `bean_simulation.newton.Hinge` single-mesh contact controls.
-
-Include `--extra deme` or `--extra cpu` in the same sync to keep those
-solvers. `doctor` reports the two Newton capabilities separately. Both are
-Python adapters, not CLI backends. Read the [evidence limits](skills/bean-simulation/references/evidence.md).
-
-## Install the agent skill
-
-From the target project root, use the installed CLI or run
-`uvx --from /absolute/path/to/bean-simulation bean-simulation skill install .agents/skills`
-to install the [MIT skill](skills/bean-simulation/SKILL.md). Cursor and the
-[Grok Build Agents Window](https://docs.grok.com/build/agents-window/skills#skill-directories)
-discover skills in `.agents/skills/`. The installer refuses to overwrite an existing skill.
+See [CONTRIBUTING](https://github.com/salekseev/bean-simulation/blob/main/CONTRIBUTING.md).
+Coding agents start from [AGENTS.md](https://github.com/salekseev/bean-simulation/blob/main/AGENTS.md).
 
 ## Provenance
 
 Originally extracted by the copyright holder from the Doser BeanSim library
 at revision `5061dcf1ecd790e7219b541d3e85d241dd6cef17`. This standalone
-implementation is licensed under [MPL-2.0](LICENSE); prior distributions
+implementation is licensed under [MPL-2.0](https://github.com/salekseev/bean-simulation/blob/main/LICENSE); prior distributions
 keep their original terms. No device models or solver binaries are bundled.

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
 """Open square funnel, in mm. An illustrative mesh, not a production device."""
 from bean_simulation.scene import Scene

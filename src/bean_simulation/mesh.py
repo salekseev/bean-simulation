@@ -30,7 +30,7 @@ def bean_mesh(dimensions, shape="grooved", segments=32):
     y = np.cos(lat) * np.sin(phi)
     z = np.broadcast_to(np.sin(lat), x.shape)
     if shape == "grooved":
-        # Assumed profile on the door side, not a scan. Clip the dome at 45%
+        # Assumed flat-side profile, not a scan. Clip the -X dome at 45%
         # of its radius, indent the flat face along Z, tapering at both ends.
         cut = np.maximum(-x - .45, 0)
         x += cut * (1 + .30 * np.exp(-(y / .12)**2))
