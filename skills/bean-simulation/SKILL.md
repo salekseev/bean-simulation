@@ -9,8 +9,9 @@ metadata:
 # Coffee flow from CAD
 
 Start with the engineering question. Find the project's device adapter and
-its acceptance tests first. Run `bean-simulation doctor` in the simulation environment.
-Use `bean-simulation` for installation and the CLI, `bean_simulation` for Python imports.
+its acceptance tests first. Prefer `uv run --no-sync bean-simulation doctor`
+in a synced project, or `bean-simulation doctor` after `uv tool install`.
+Use `bean_simulation` for Python imports.
 
 | Question | Route |
 |---|---|
@@ -19,8 +20,9 @@ Use `bean-simulation` for installation and the CLI, `bean_simulation` for Python
 | Did a bean leave after the stop? | Compare first crossing times for the same ID at release and delivery. Replay that ID. |
 | Is a jam, pinch or shape effect credible? | [Check contacts and controls](references/evidence.md). Use a device adapter, not just the generic centroid trace. |
 
-Regenerate after any CAD change. Run `bean-simulation inspect scene.npz` and
-`bean-simulation check scene.npz --strict --json`. Resolve errors at their source.
+Regenerate after any CAD change. Run `uv run --no-sync bean-simulation inspect scene.npz`
+and `uv run --no-sync bean-simulation check scene.npz --strict --json`.
+Resolve errors at their source.
 Do not substitute CPU dynamics for a failed GPU run, or use static walls for
 a moving mechanism. If CUDA is unavailable, run the applicable checks and
 name the skipped solver. A healthy export is not a successful pour.

@@ -10,23 +10,39 @@ measures first crossings and opposed loads. The nominal 10.5 × 7.5 × 5.5 mm,
 Calibrate on your beans and wall material before using a result for design acceptance.
 Coordinates are millimetres, grams, seconds, +Z up and XYZW rotations.
 
-## First pour
+## Install with uv
 
-From a checkout, in a fresh virtual environment (Linux, CPython 3.12 and
-an NVIDIA driver supporting CUDA 12.8 for DEME):
+From the repository root, use [uv](https://docs.astral.sh/uv/) to install
+the CLI in an isolated tool environment. DEME needs Linux, Python 3.12
+and an NVIDIA driver supporting CUDA 12.8. PyBullet may require a C++ build.
 
 ```sh
-python -m pip install '.[deme,cpu]'
+uv tool install --python 3.12 '.[deme,cpu]'
 bean-simulation doctor
-python examples/hopper.py
-bean-simulation inspect hopper.npz
-bean-simulation check hopper.npz --strict --json
-bean-simulation run hopper.npz --seeds 8 9 --out runs/baseline
-bean-simulation replay runs/baseline/8
 ```
 
-Open the resulting HTML locally. Use `.[deme]` for GPU only, `.[cpu]` for
-PyBullet (may require a C++ build), or `.` for analysis without dynamics.
+Use `.[deme]` for GPU only, `.[cpu]` for static CPU pours, or `.` for
+analysis without dynamics. For a one-off check without installing a tool,
+run `uvx --from . bean-simulation check scene.npz --strict`.
+
+## First pour from a checkout
+
+For examples and Python imports, use a project environment instead of the
+isolated tool. No activation or global install is needed. On a CPU-only
+machine, omit `--extra deme`. `--no-sync` reuses the selected extras.
+
+```sh
+uv sync --python 3.12 --extra deme --extra cpu
+uv run --no-sync bean-simulation doctor
+uv run --no-sync python examples/hopper.py
+uv run --no-sync bean-simulation inspect hopper.npz
+uv run --no-sync bean-simulation check hopper.npz --strict --json
+uv run --no-sync bean-simulation run hopper.npz --seeds 8 9 --out runs/baseline
+uv run --no-sync bean-simulation replay runs/baseline/8
+```
+
+Open the resulting HTML locally. In another uv project, use
+`uv add --python 3.12 '/absolute/path/to/bean-simulation[deme,cpu]'` to import the library.
 Auto prefers DEME; only **static** walls can fall back to PyBullet. The
 result records this choice. Use `--backend deme` to require GPU or
 `--backend cpu` for an independent control. Solver failures never retry
@@ -36,10 +52,10 @@ numerical stability.
 ## Move the hardware
 
 ```sh
-python examples/vibrating_chute.py
-bean-simulation run chute.npz --study examples/vibration.json --out runs/tray
+uv run --no-sync python examples/vibrating_chute.py
+uv run --no-sync bean-simulation run chute.npz --study examples/vibration.json --out runs/tray
 cad run --with "$PWD" examples/rotary_feeder.py
-bean-simulation run rotary.npz --study examples/rotary.json --out runs/rotor
+uv run --no-sync bean-simulation run rotary.npz --study examples/rotary.json --out runs/rotor
 ```
 
 The last example uses [text-to-cad](https://github.com/earthtojake/text-to-cad).
@@ -50,7 +66,7 @@ Read the [scene contract](skills/bean-simulation/references/cad.md) and
 
 ## Compare and inspect
 
-Use `bean-simulation compare runs/baseline/8 runs/candidate/8` for candidate minus
+Use `uv run --no-sync bean-simulation compare runs/baseline/8 runs/candidate/8` for candidate minus
 baseline first-crossing counts. Match seed, sensor disks, starting poses,
 solver and timing. Each fresh directory contains `scene.npz`, `trace.npz`
 and `result.json`. Sensor counts are independent, not a sum. A retained
@@ -66,13 +82,14 @@ during passive settling only; `null` means no such window.
 
 The CLI uses nominal clumps. For custom experiments see `bean_simulation.mesh`,
 `bean_simulation.engine`, `bean_simulation.flow` and `bean_simulation.contacts`. The optional
-`.[newton]` extra supplies `bean_simulation.xpbd` (bulk screening) and
+`.[newton]` extra (Python 3.11+) supplies `bean_simulation.xpbd` (bulk screening) and
 `bean_simulation.newton.Hinge` (single-mesh contact control) for Python adapters,
 not interchangeable CLI backends. Read the [evidence limits](skills/bean-simulation/references/evidence.md).
 
 ## Install the agent skill
 
-From the project root, run `bean-simulation skill install .agents/skills`
+From the target project root, use the installed CLI or run
+`uvx --from /absolute/path/to/bean-simulation bean-simulation skill install .agents/skills`
 to install the [MIT skill](skills/bean-simulation/SKILL.md). Cursor and the
 [Grok Build Agents Window](https://docs.grok.com/build/agents-window/skills#skill-directories)
 discover skills in `.agents/skills/`. The installer refuses to overwrite an existing skill.

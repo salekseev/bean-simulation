@@ -1,16 +1,14 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Contributing
 
-Start in a new virtual environment. Run the installed wheel, including the
+Use uv from the repository root. Run the installed wheel, including the
 skill installation tests, not just imports from the working directory:
 
 ```sh
-python -m pip install build
-python -m build
-python -m pip install dist/*.whl
-python -m unittest discover -s tests -v
-python -m pip install '.[cpu]'
-python -m unittest discover -s tests -v
+uv build
+uvx twine check --strict dist/*.whl dist/*.tar.gz
+uv run --isolated --no-project --python 3.12 --with dist/*.whl python -m unittest discover -s tests -v
+uv run --python 3.12 --extra cpu python -m unittest discover -s tests -v
 ```
 
 The optional CPU control skips in the base install. For dynamics changes,

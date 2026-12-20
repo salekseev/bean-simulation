@@ -14,7 +14,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install build && python -m build
+      - run: python -m pip install uv
+      - name: Check project resolution across supported Python versions
+        run: uv lock --dry-run
+      - run: uv build
       - run: python -m pip install dist/*.whl
       - run: python -m unittest discover -s tests -v
       - run: python examples/hopper.py && bean-simulation check hopper.npz --strict
