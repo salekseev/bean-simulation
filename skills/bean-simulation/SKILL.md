@@ -10,7 +10,8 @@ metadata:
 
 Start with the engineering question. Find the project's device adapter and
 its acceptance tests first. Prefer `uv run --no-sync bean-simulation doctor`
-in a synced project, or `bean-simulation doctor` after `uv tool install`.
+in a synced project, or `bean-simulation doctor` after
+`uv tool install --python 3.12 'bean-simulation[deme,cpu]'` from PyPI.
 Use `bean_simulation` for Python imports.
 
 | Question | Route |

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Matched studies
 
-From the Bean Simulation checkout, use `uv sync --python 3.12 --extra deme --extra cpu`
-on Linux with a CUDA 12.8 capable driver, or omit `--extra deme` for static
-CPU pours. In a consumer project use its locked dependencies instead.
+Install `bean-simulation[deme,cpu]` from PyPI with Python 3.12 on Linux
+with a CUDA 12.8 capable driver, or `bean-simulation[cpu]` for static CPU
+pours. In a consumer project use its locked dependencies instead.
 NumPy alone supports checking, calibration, report comparison and replay.
 `doctor` detects availability, not numerical health. Use `[xpbd]` for the
 lean Python screening adapter or `[newton]` for the additional MuJoCo

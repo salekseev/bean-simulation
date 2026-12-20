@@ -2,8 +2,8 @@
 # Export collision geometry
 
 Use the CAD skill for shapes. Write a separate export script beside the model.
-Run it with `cad run --with bean-simulation export.py` after release or pass
-`--with /absolute/path/to/bean-simulation` from a source checkout.
+Run it with `cad run --with bean-simulation export.py`, or pass
+`--with /absolute/path/to/bean-simulation` to use a source checkout.
 
 ```python
 from bean_simulation.cad import mesh
