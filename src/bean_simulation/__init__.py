@@ -9,15 +9,6 @@ RADIUS = 2.75
 MASS = 0.15
 
 
-def inertia_x(scene, name):
-    """Integrate y²+z² over signed tetrahedra from the hinge to each face. Solid PLA estimate."""
-    triangles = scene[name][scene[name + "_faces"]] * 1e-3
-    volume = np.linalg.det(triangles) / 6
-    yz = triangles[:, :, 1:]
-    moment = ((yz ** 2).sum(axis=1) + yz.sum(axis=1) ** 2).sum(axis=1) / 20
-    return float(1240 * (volume @ moment))
-
-
 def population(scene, count, seed, scale=1.0):
     """Jittered rain above the open hopper. Bounding spheres clear even before setting rotations."""
     rng = np.random.default_rng(seed)

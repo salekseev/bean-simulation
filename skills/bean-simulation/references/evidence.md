@@ -12,9 +12,10 @@
   opposing loads on the same grain alongside measured travel. Verify with
   a compressed positive control and a loose negative control. A held
   obstruction does not establish a loose jam.
-- For shape studies use `bean_simulation.mesh.pour_mesh` and DEME mesh grains.
-  Compare grooved and ellipsoid before clumps; keep spans, mass, initial
-  poses and resolution matched. Check grain-to-grain loads. XPBD is for
+- For shape studies, build DEME mesh grains in the adapter from
+  `bean_simulation.mesh.pour_mesh`. Compare grooved and ellipsoid before
+  clumps; keep spans, mass, initial poses and resolution matched. Check
+  grain-to-grain loads. XPBD is for
   screening; neither its torque estimates nor a projected overlap prove a pinch.
 - Measure mass, sliding and rolling separately. Prescribed motion cannot
   predict motor response, vibration transmission or coast-down. Nominal

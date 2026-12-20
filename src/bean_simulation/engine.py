@@ -58,30 +58,3 @@ def add_mesh(solver, material, path, vertices, faces, origin, family, inertia=1.
     obj.SetMass(1.0)
     obj.SetMOI([inertia] * 3)
     return solver.Track(obj)
-
-
-def add_mesh_grain(solver, material, path, geometry, origin, family, mass_g, orientation):
-    """Load bean_mesh output at a center in mm with a local-to-world XYZW rotation."""
-    return add_mesh_grains(solver, material, path, geometry, [origin], family, mass_g, [orientation])[0]
-
-
-def add_mesh_grains(solver, material, path, geometry, origins, family, mass_g, orientations):
-    """Instantiate one independent owner per pose from a single prepared mesh."""
-    vertices, faces, moments = geometry
-    template = _template(solver, material, path, vertices, faces)
-    mass = mass_g * 1e-3
-    template.SetMass(mass)
-    template.SetMOI((moments * mass * MM**2).tolist())
-    grains = []
-    for origin, orientation in zip(np.asarray(origins) * MM, orientations, strict=True):
-        obj = solver.AddMeshFromTemplate(template, origin.tolist())
-        obj.SetFamily(family)
-        obj.SetInitQuat(list(orientation))
-        grains.append(solver.Track(obj))
-    return grains
-
-
-def contact_pairs(solver):
-    """DEME owner pairs and global force on A in N. Exclude unloaded candidate pairs."""
-    info = solver.GetContactDetailedInfo(1e-6)
-    return zip(info.GetAOwner(), info.GetBOwner(), info.GetForceA(), strict=True)
