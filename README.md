@@ -80,11 +80,18 @@ fixed; moving walls are prescribed, not torque limited. Samples are 1 ms
 apart. The settling warning uses an assumed 1 mm equivalent energy rise
 during passive settling only; `null` means no such window.
 
-The CLI uses nominal clumps. For custom experiments see `bean_simulation.mesh`,
-`bean_simulation.engine`, `bean_simulation.flow` and `bean_simulation.contacts`. The optional
-`.[newton]` extra (Python 3.11+) supplies `bean_simulation.xpbd` (bulk screening) and
-`bean_simulation.newton.Hinge` (single-mesh contact control) for Python adapters,
-not interchangeable CLI backends. Read the [evidence limits](skills/bean-simulation/references/evidence.md).
+## Optional Newton adapters
+
+For Python 3.11+ device adapters, choose one extra:
+
+- `uv sync --python 3.12 --extra xpbd` installs Newton and Warp for
+  `bean_simulation.xpbd` bulk screening, without MuJoCo.
+- `uv sync --python 3.12 --extra newton` includes XPBD **and** MuJoCo Warp
+  for `bean_simulation.newton.Hinge` single-mesh contact controls.
+
+Include `--extra deme` or `--extra cpu` in the same sync to keep those
+solvers. `doctor` reports the two Newton capabilities separately. Both are
+Python adapters, not CLI backends. Read the [evidence limits](skills/bean-simulation/references/evidence.md).
 
 ## Install the agent skill
 

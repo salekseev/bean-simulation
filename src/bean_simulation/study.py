@@ -26,8 +26,10 @@ def available():
         cuda = driver.cuInit(0) == 0 and driver.cuDeviceGetCount(ctypes.byref(n)) == 0 and n.value > 0
     except (OSError, AttributeError):
         pass
+    xpbd = find_spec("newton") is not None and find_spec("warp") is not None
     return dict(cuda=cuda, deme=find_spec("deme") is not None,
-                cpu=find_spec("pybullet") is not None, newton=find_spec("newton") is not None)
+                cpu=find_spec("pybullet") is not None, xpbd=xpbd,
+                newton=xpbd and find_spec("mujoco_warp") is not None)
 
 
 def select_backend(request, moving, gpu, cpu):
