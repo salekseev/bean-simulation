@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Stas Alekseev
+# SPDX-License-Identifier: MPL-2.0
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bean-simulation"
+version = "0.1.0"
+description = "CAD-driven coffee bean flow, contact measurements and replay"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MPL-2.0"
+dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Repository = "https://github.com/salekseev/bean-simulation"
+
+[project.optional-dependencies]
+cpu = ["pybullet==3.2.7"]
+newton = ["newton[sim]==1.9.0"]
+deme = [
+    "deme==3.2.0",
+    "nvidia-cuda-cccl-cu12==12.8.90",
+    "nvidia-cuda-nvcc-cu12==12.8.93",
+    "nvidia-cuda-nvrtc-cu12==12.8.93",
+    "nvidia-cuda-runtime-cu12==12.8.90",
+    "nvidia-curand-cu12==10.3.9.90",
+]
