@@ -72,9 +72,12 @@ not interchangeable CLI backends. Read the [evidence limits](skills/bean-simulat
 
 ## Install the agent skill
 
-`bean-simulation skill install .agents/skills` copies the [MIT skill](skills/bean-simulation/SKILL.md)
-into the selected project. For Cursor use `.cursor/skills` instead.
-Installation is explicit and refuses to overwrite an existing skill.
+From the project root, run `bean-simulation skill install .agents/skills`
+to install the [MIT skill](skills/bean-simulation/SKILL.md). Cursor and the
+[Grok Build Agents Window](https://docs.grok.com/build/agents-window/skills#skill-directories)
+discover both `.agents/skills/` and `.cursor/skills/`. Use the shared
+`.agents/skills/` directory unless your project already uses `.cursor/skills/`.
+Install in only one location. The installer refuses to overwrite an existing skill.
 
 ## Provenance
 
