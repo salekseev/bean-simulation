@@ -12,10 +12,10 @@ An empty motion map is a gravity pour. A wall can instead take
 translation. Both commands are estimates until measured.
 
 ```sh
-beansim run base.npz --study study.json --backend deme --seeds 8 9 --out runs/base
-beansim run next.npz --study study.json --backend deme --seeds 8 9 --out runs/next
-beansim compare runs/base/8 runs/next/8
-beansim replay runs/next/8
+bean-simulation run base.npz --study study.json --backend deme --seeds 8 9 --out runs/base
+bean-simulation run next.npz --study study.json --backend deme --seeds 8 9 --out runs/next
+bean-simulation compare runs/base/8 runs/next/8
+bean-simulation replay runs/next/8
 ```
 
 Read `result.json` rather than parsing solver logs. Compare each seed

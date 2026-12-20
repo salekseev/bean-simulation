@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from beansim.flow import discharge, settling_gain_mm
+from bean_simulation.flow import discharge, settling_gain_mm
 
 
 class Flow(unittest.TestCase):

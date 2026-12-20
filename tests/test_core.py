@@ -4,13 +4,13 @@ import unittest
 
 import numpy as np
 
-from beansim import OFFSETS, RADIUS, arrivals, clump, population, sphere_centers
-from beansim.engine import load_grain
+from bean_simulation import OFFSETS, RADIUS, arrivals, clump, population, sphere_centers
+from bean_simulation.engine import load_grain
 
 
 class Core(unittest.TestCase):
     def test_xpbd_surface_pair(self):
-        from beansim.engine import BEAN_MU, xpbd_wall_mu
+        from bean_simulation.engine import BEAN_MU, xpbd_wall_mu
         self.assertAlmostEqual((BEAN_MU + xpbd_wall_mu(.35)) / 2, .35)
         with self.assertRaisesRegex(ValueError, "friction"):
             xpbd_wall_mu(.1)

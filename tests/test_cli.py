@@ -10,7 +10,7 @@ from test_scene import fixture
 
 class CLI(unittest.TestCase):
     def command(self, *args, status=0):
-        p = subprocess.run(["beansim", *args], text=True, capture_output=True)
+        p = subprocess.run(["bean-simulation", *args], text=True, capture_output=True)
         self.assertEqual(p.returncode, status, p.stderr + p.stdout)
         return json.loads(p.stdout)
 

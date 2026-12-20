@@ -14,7 +14,7 @@ from .study import Study, available, compare, run
 
 
 def parser():
-    root = argparse.ArgumentParser(prog="beansim", description=__doc__)
+    root = argparse.ArgumentParser(prog="bean-simulation", description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="check optional dependencies without running a solver")
     for name in ("inspect", "check"):
@@ -44,7 +44,7 @@ def execute(args):
         return {"version": version("bean-simulation"), **available()}
     if args.command == "skill":
         path = args.directory / "bean-simulation"
-        shutil.copytree(files("beansim.skills") / "bean-simulation", path)
+        shutil.copytree(files("bean_simulation.skills") / "bean-simulation", path)
         return {"installed": str(path)}
     if args.command == "replay":
         return {"html": str(render(args.folder))}

@@ -8,11 +8,11 @@
   or before stop but arrival was later, that bean was already in flight.
   Without both boundaries, do not call a late arrival a leak.
 - Generic pours use rigid clumps and prescribed motion. Use an instrumented
-  adapter with `beansim.contacts.opposed` and `pinch_events` to investigate
+  adapter with `bean_simulation.contacts.opposed` and `pinch_events` to investigate
   opposing loads on the same grain alongside measured travel. Verify with
   a compressed positive control and a loose negative control. A held
   obstruction does not establish a loose jam.
-- For shape studies use `beansim.mesh.pour_mesh` and DEME mesh grains.
+- For shape studies use `bean_simulation.mesh.pour_mesh` and DEME mesh grains.
   Compare grooved and ellipsoid before clumps; keep spans, mass, initial
   poses and resolution matched. Check grain-to-grain loads. XPBD is for
   screening; neither its torque estimates nor a projected overlap prove a pinch.

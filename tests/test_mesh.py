@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from beansim import OFFSETS, RADIUS
-from beansim.mesh import bean_mesh, pour_mesh
+from bean_simulation import OFFSETS, RADIUS
+from bean_simulation.mesh import bean_mesh, pour_mesh
 
 
 class BeanMesh(unittest.TestCase):

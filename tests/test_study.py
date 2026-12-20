@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 from test_scene import fixture
 
-from beansim.replay import render
-from beansim.study import Study, compare, run, select_backend
+from bean_simulation.replay import render
+from bean_simulation.study import Study, compare, run, select_backend
 
 
 class StudyTests(unittest.TestCase):

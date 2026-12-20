@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from beansim.contacts import opposed, pinch_events
+from bean_simulation.contacts import opposed, pinch_events
 
 
 class Pinches(unittest.TestCase):

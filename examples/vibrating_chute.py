@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """U-channel falling towards -Y. Use with vibration.json."""
-from beansim.scene import Scene
+from bean_simulation.scene import Scene
 
 scene = Scene((-15, 15, 12, 42), 40)
 corners = [(-20, 20), (-20, 0), (20, 0), (20, 20)]

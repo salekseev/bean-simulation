@@ -15,14 +15,14 @@ license-files = ["LICENSE", "skills/bean-simulation/LICENSE"]
 dependencies = ["numpy>=1.24"]
 
 [project.scripts]
-beansim = "beansim.cli:main"
+bean-simulation = "bean_simulation.cli:main"
 
 [tool.setuptools]
-packages = ["beansim", "beansim.skills"]
-package-dir = {"" = "src", "beansim.skills" = "skills"}
+packages = ["bean_simulation", "bean_simulation.skills"]
+package-dir = {"" = "src", "bean_simulation.skills" = "skills"}
 
 [tool.setuptools.package-data]
-"beansim.skills" = ["bean-simulation/*.md", "bean-simulation/LICENSE", "bean-simulation/agents/*.yaml", "bean-simulation/references/*.md"]
+"bean_simulation.skills" = ["bean-simulation/*.md", "bean-simulation/LICENSE", "bean-simulation/agents/*.yaml", "bean-simulation/references/*.md"]
 
 [project.urls]
 Repository = "https://github.com/salekseev/bean-simulation"

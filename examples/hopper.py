@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Open square funnel, in mm. An illustrative mesh, not a production device."""
-from beansim.scene import Scene
+from bean_simulation.scene import Scene
 
 
 def hopper():

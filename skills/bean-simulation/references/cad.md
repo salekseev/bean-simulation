@@ -6,8 +6,8 @@ Run it with `cad run --with bean-simulation export.py` after release or pass
 `--with /absolute/path/to/bean-simulation` from a source checkout.
 
 ```python
-from beansim.cad import mesh
-from beansim.scene import Scene
+from bean_simulation.cad import mesh
+from bean_simulation.scene import Scene
 
 # All datums and assembly-pose build123d shapes come from the device model.
 scene = Scene(feed=(xmin, xmax, ymin, ymax), rim=rim_z)

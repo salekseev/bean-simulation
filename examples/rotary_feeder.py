@@ -4,7 +4,7 @@
 # ///
 """Build a paddle in assembly pose. Use with rotary.json."""
 from build123d import Box, Pos
-from beansim.cad import mesh
+from bean_simulation.cad import mesh
 from hopper import hopper
 
 scene = hopper()

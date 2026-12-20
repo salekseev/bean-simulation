@@ -5,8 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
-from beansim.cad import mesh
-from beansim.scene import Scene
+from bean_simulation.cad import mesh
+from bean_simulation.scene import Scene
 
 
 class Plate:
