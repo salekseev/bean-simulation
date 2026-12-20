@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Nominal five-sphere pours sampled every millisecond. No hardware contacts."""
+"""Five-sphere pours sampled every millisecond. No hardware-to-hardware contacts."""
 from math import pi, sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import MASS, OFFSETS, RADIUS
-from .engine import BEAN_MU, MM, RESTITUTION, add_mesh, load_grain, materials
+from .engine import BEAN_MU, MM, RESTITUTION, add_mesh, grain_inertia, load_grain, materials
 
 
-def cpu(scene, study, xyz, q):
+def cpu(scene, study, xyz, q, beans):
     import pybullet as pb
 
     client = pb.connect(pb.DIRECT)
@@ -29,17 +28,20 @@ def cpu(scene, study, xyz, q):
                 raise RuntimeError("failed to create wall")
             wall = pb.createMultiBody(0, shape, **ctx)
             pb.changeDynamics(wall, -1, lateralFriction=study.mu / sqrt(BEAN_MU),
-                              restitution=sqrt(RESTITUTION), **ctx)
-        bean = pb.createCollisionShapeArray([pb.GEOM_SPHERE] * len(OFFSETS),
-                                            radii=[RADIUS] * len(OFFSETS),
-                                            collisionFramePositions=OFFSETS.tolist(), **ctx)
-        if bean < 0:
-            raise RuntimeError("failed to create bean")
+                              restitution=study.wall_restitution / sqrt(RESTITUTION), **ctx)
+        shapes = {}
         ids = []
-        for p, rot in zip(xyz, q, strict=True):
+        for p, rot, bean in zip(xyz, q, beans, strict=True):
+            if bean not in shapes:
+                offsets, radius = bean.geometry()
+                shapes[bean] = pb.createCollisionShapeArray(
+                    [pb.GEOM_SPHERE] * len(offsets), radii=[radius] * len(offsets),
+                    collisionFramePositions=offsets.tolist(), **ctx)
+                if shapes[bean] < 0:
+                    raise RuntimeError("failed to create bean")
             # Reduced coordinates clamp the base speed to 100 world units/s,
             # which in this mm world corrupts even the first 40 ms of a drop.
-            body = pb.createMultiBody(MASS, bean, basePosition=p.tolist(),
+            body = pb.createMultiBody(bean.mass_g, shapes[bean], basePosition=p.tolist(),
                                       baseOrientation=rot.tolist(), useMaximalCoordinates=True, **ctx)
             pb.changeDynamics(body, -1, lateralFriction=sqrt(BEAN_MU), restitution=sqrt(RESTITUTION),
                               rollingFriction=.05, linearDamping=0., **ctx)
@@ -71,13 +73,14 @@ def prescribe(s, family, motion, start, stop):
         s.SetFamilyPrescribedAngVel(family, "0", "0", "0")
 
 
-def deme(scene, study, xyz, q):
+def deme(scene, study, xyz, q, beans):
     import deme as de
 
     s = de.DEMSolver(1)
     s.SetVerbosity("ERROR")
-    bean, wall = materials(s, study.mu)
-    batch = s.AddClumps(load_grain(s, bean, OFFSETS, RADIUS, MASS), (xyz * MM).tolist())
+    material, wall = materials(s, study.mu, study.wall_restitution)
+    templates = {b: load_grain(s, material, *b.geometry(), b.mass_g) for b in dict.fromkeys(beans)}
+    batch = s.AddClumps([templates[b] for b in beans], (xyz * MM).tolist())
     batch.SetFamily(1)
     grains = s.Track(batch)
     # Include the origin, the full rotational sweep and the ballistic fall.
@@ -104,6 +107,12 @@ def deme(scene, study, xyz, q):
         s.SetCDUpdateFreq(5)
         s.Initialize()
         first = grains.GetOwnerID()
+        masses = [b.mass_g * .001 for b in beans]
+        moments = [grain_inertia(*b.geometry(), b.mass_g) for b in beans]
+        if (not np.allclose(s.GetOwnerMass(first, len(beans)), masses, rtol=1e-5, atol=0)
+                or not np.allclose(s.GetOwnerMOI(first, len(beans)), moments, rtol=1e-5, atol=0)
+                or not np.allclose(s.GetOwnerPosition(first, len(beans)), xyz*MM, atol=1e-6, rtol=0)):
+            raise RuntimeError("DEME bean order, mass, inertia or placement differs from the requested lot")
         s.SetOwnerOriQ(first, q.tolist())
         for name, track in trackers.items():
             v, _, pivot = scene.walls[name]

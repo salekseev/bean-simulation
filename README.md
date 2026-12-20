@@ -49,6 +49,40 @@ result records this choice. Use `--backend deme` to require GPU or
 on a different backend. Doctor checks module and driver presence, not
 numerical stability.
 
+For CUDA, use `uv sync` and `uv run --no-sync`, or the installed tool.
+In a temporary `uv run --with` overlay DEME 3.2.0 can find its Python
+module but miss its JIT kernel sources. A failed GPU run is not a CPU trial.
+
+## Measured lots and wall calibration
+
+Omit both files for the nominal model. The example CSVs below are **synthetic
+test fixtures**, not measurements. Replace them with your own bench records.
+
+```sh
+uv run --no-sync bean-simulation calibrate examples/synthetic-wall.csv
+uv run --no-sync bean-simulation run hopper.npz --lot examples/synthetic-lot.csv \
+  --calibration examples/synthetic-wall.csv --seeds 8 9 --out runs/mixed
+```
+
+`--lot` resamples whole `length_mm,width_mm,thickness_mm,mass_g` rows with
+replacement. Keep each bean's mass paired with its three measured spans.
+The symmetric five-sphere cross must remain connected: length ≥ width ≥
+thickness > 0, length < 3 × thickness. This model cannot reproduce a groove.
+The largest sampled bean sets feed spacing. Reports store the input hash
+and sampled rows in ID order; **sharing a result or replay shares these rows**.
+Mass totals and the settling diagnostic use individual masses.
+
+`--calibration` reads `slide_deg,drop_mm,rebound_mm` with separate rows
+for steady, non-rolling slides and normal bounces. Use the actual wall
+finish. Record the slope from horizontal at constant sliding speed, not
+the breakaway angle. Measure vertical drop and first rebound of the center
+of mass from the contact height; reject trials involving spin. The estimates
+are median `tan(angle)` and median `sqrt(rebound/drop)`. The command reports
+sample counts and a file hash. It does not fit rolling resistance, stiffness
+or bean-to-bean contacts. Do not combine it with `mu` or `wall_restitution`
+overrides. Keep a separate measured discharge and loose release trial for
+validation; agreement on the calibration trials alone is not validation.
+
 ## Move the hardware
 
 ```sh

@@ -4,8 +4,18 @@
 From the Bean Simulation checkout, use `uv sync --python 3.12 --extra deme --extra cpu`
 on Linux with a CUDA 12.8 capable driver, or omit `--extra deme` for static
 CPU pours. In a consumer project use its locked dependencies instead.
-NumPy alone supports checking, report
-comparison and replay. `doctor` detects availability, not numerical health.
+NumPy alone supports checking, calibration, report comparison and replay.
+`doctor` detects availability, not numerical health. Use `[xpbd]` for the
+lean Python screening adapter or `[newton]` for the additional MuJoCo
+coupon adapter. Neither is a generic CLI backend.
+
+If supplied, give both variants the same `--lot beans.csv` (one bean per
+`length_mm,width_mm,thickness_mm,mass_g` row) and `--calibration wall.csv`
+(`slide_deg,drop_mm,rebound_mm`). Run `uv run --no-sync bean-simulation
+calibrate wall.csv` first. Use constant-speed non-rolling slides and separate
+normal bounce trials, not angle of repose. Do not mix explicit `mu` or
+`wall_restitution` with a calibration file. Do not invent missing measurements.
+Results embed sampled rows; obtain permission before sharing them.
 
 Use a JSON study, for example
 `{"count":12,"settle_ms":100,"drive_ms":300,"hold_ms":200,"motion":{"wheel":{"rpm":20}}}`.

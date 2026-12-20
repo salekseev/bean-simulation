@@ -13,8 +13,10 @@ from pathlib import Path
 
 import numpy as np
 
-from . import MASS, arrivals, dynamics
+from . import arrivals, dynamics
+from .engine import RESTITUTION
 from .flow import discharge, settling_gain_mm
+from .measurements import NOMINAL, calibrate, sample_lot
 from .scene import Scene
 
 
@@ -52,9 +54,10 @@ class Study:
     settle_ms: int = 0
     drive_ms: int = 250
     hold_ms: int = 100
-    mu: float = .35
+    mu: float | None = None
     dt: float | None = None
     motion: dict = field(default_factory=dict)
+    wall_restitution: float | None = None
 
     @property
     def start(self):
@@ -74,8 +77,12 @@ class Study:
                 self.count, self.seed, self.settle_ms, self.drive_ms, self.hold_ms)
                ) or not self.count or not self.drive_ms:
             raise ValueError("use positive count and drive_ms; nonnegative integer seed and times")
-        if not number(self.mu) or self.mu < 0 or self.backend not in ("auto", "deme", "cpu"):
+        if (self.mu is not None and (not number(self.mu) or self.mu < 0)
+                or self.backend not in ("auto", "deme", "cpu")):
             raise ValueError("invalid friction or backend")
+        if self.wall_restitution is not None and (
+                not number(self.wall_restitution) or not 0 <= self.wall_restitution <= 1):
+            raise ValueError("wall_restitution must be between 0 and 1")
         if self.dt is not None and self.dt not in (12.5e-6, 25e-6, .0005):
             raise ValueError("unsupported timestep (seconds)")
         if not isinstance(self.motion, dict):
@@ -97,7 +104,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def run(path, study, out):
+def run(path, study, out, *, lot=None, calibration=None):
     begin = time.monotonic()
     out = Path(out)
     if out.exists():
@@ -105,22 +112,41 @@ def run(path, study, out):
     archive = Path(path).read_bytes()
     scene = Scene.load(io.BytesIO(archive))
     study.validate(scene)
+    bench = None
+    mu = .35 if study.mu is None else study.mu
+    cor = RESTITUTION if study.wall_restitution is None else study.wall_restitution
+    if calibration is not None:
+        if study.mu is not None or study.wall_restitution is not None:
+            raise ValueError("do not override mu or wall_restitution with a calibration file")
+        bench = calibrate(calibration)
+        mu, cor = bench["mu"], bench["wall_restitution"]
+    sample = None
+    if lot is None:
+        beans = [NOMINAL] * study.count
+    else:
+        beans, digest = sample_lot(lot, study.count, study.seed)
+        sample = dict(sha256=digest, beans=[asdict(b) for b in beans])
+    masses = np.array([b.mass_g for b in beans])
+    # Independently jittered poses must clear even the largest rotated clump.
+    scale = max(b.length_mm for b in beans) / NOMINAL.length_mm
+    pos, q = scene.fill(study.count, study.seed, scale)
     caps = available()
     backend = select_backend(study.backend, bool(study.motion), caps["cuda"] and caps["deme"], caps["cpu"])
     dt = study.dt or (25e-6 if backend == "deme" else .0005)
     if backend == "deme" and dt > 25e-6:
         raise ValueError("use 12.5 or 25 microseconds for DEME")
-    resolved = Study(**{**asdict(study), "backend": backend, "dt": dt})
-    pos, q = scene.fill(study.count, study.seed)
+    resolved = Study(**{**asdict(study), "backend": backend, "dt": dt,
+                        "mu": mu, "wall_restitution": cor})
     frames = [pos]
     times = {name: np.full(study.count, np.nan) for name in scene.sensors}
     gain = 0.
     solver = dynamics.deme if backend == "deme" else dynamics.cpu
-    for step, new in enumerate(solver(scene, resolved, pos, q), 1):
+    initial_z = np.average(pos[:, 2], weights=masses)
+    for step, new in enumerate(solver(scene, resolved, pos, q, beans), 1):
         if new.shape != pos.shape or not np.isfinite(new).all():
             raise RuntimeError(f"invalid positions at {step} ms")
         if step <= study.settle_ms:
-            gain = max(gain, settling_gain_mm(pos[:, 2].mean(), frames[-1], new, .001))
+            gain = max(gain, settling_gain_mm(initial_z, frames[-1], new, .001, masses))
         for name, (center, radius) in scene.sensors.items():
             hit = arrivals(frames[-1], new, np.isfinite(times[name]), center, radius)
             times[name][hit] = step / 1000
@@ -135,12 +161,13 @@ def run(path, study, out):
                   fallback=study.backend == "auto" and backend == "cpu",
                   solver_version=version("deme" if backend == "deme" else "pybullet"),
                   package_version=version("bean-simulation"), parameters=asdict(resolved),
+                  lot=sample, calibration=bench, initial_mass_g=float(masses.sum()),
                   boundaries=scene.summary()["sensors"],
                   scene_sha256=sha(archive), trace_sha256=sha(trace.read_bytes()),
                   initial_sha256=sha(pos.tobytes() + q.tobytes()),
                   settling_gain_mm=gain if study.settle_ms else None, settling_suspect=gain > 1.,
                   elapsed_s=time.monotonic() - begin, findings=scene.check(),
-                  sensors={n: discharge(t, study.start, study.stop, MASS) for n, t in times.items()})
+                  sensors={n: discharge(t, study.start, study.stop, masses) for n, t in times.items()})
     (out / "result.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
     return report
 
@@ -149,6 +176,9 @@ def compare(a, b):
     """Candidate minus baseline. Only the device geometry may differ."""
     if a["settling_suspect"] or b["settling_suspect"]:
         raise ValueError("suspect settling: inspect and repeat with a smaller timestep")
+    for key in ("lot", "calibration"):
+        if a.get(key) != b.get(key):
+            raise ValueError(f"unmatched {key}")
     for key in ("format", "backend", "solver_version", "package_version", "parameters",
                 "initial_sha256", "boundaries"):
         if a[key] != b[key]:

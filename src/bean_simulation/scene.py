@@ -38,8 +38,8 @@ class Scene:
         self._name(name)
         self.sensors[name] = (np.asarray(center, float), float(radius))
 
-    def fill(self, count, seed):
-        return population(dict(feed=self.feed, rim=self.rim), count, seed)
+    def fill(self, count, seed, scale=1.):
+        return population(dict(feed=self.feed, rim=self.rim), count, seed, scale)
 
     def check(self):
         findings = []
