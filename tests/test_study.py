@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
-import importlib.util
+from contextlib import contextmanager
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from test_scene import fixture
@@ -13,30 +14,50 @@ from bean_simulation.replay import render
 from bean_simulation.study import Study, compare, run, run_batch, select_backend
 
 
+@contextmanager
+def mock_deme_solver():
+    """Deterministic ballistic drop stopping on the z=0 plate for GPU-free pipeline tests."""
+    def step_one(_scene, study, xyz, _q, _beans):
+        for step in range(1, study.duration_ms + 1):
+            t = step / 1000.0
+            pos = xyz.copy()
+            pos[:, 2] = np.maximum(2.75, xyz[:, 2] - 0.5 * 9810.0 * t ** 2)
+            yield pos
+
+    def step_batch(scene, study, runs):
+        return [[xyz, *step_one(scene, study, xyz, q, beans)] for xyz, q, beans in runs]
+
+    with (patch("bean_simulation.study.available", return_value=dict(cuda=True, deme=True, xpbd=False, newton=False)),
+          patch("bean_simulation.study.version", side_effect=lambda p: "3.2.0-mock" if p == "deme" else "0.3.0"),
+          patch("bean_simulation.dynamics.deme", side_effect=step_one),
+          patch("bean_simulation.dynamics.deme_batch", side_effect=step_batch)):
+        yield
+
+
 class StudyTests(unittest.TestCase):
     def test_backend_policy(self):
-        self.assertEqual(select_backend("auto", False, True, True), "deme")
-        self.assertEqual(select_backend("auto", False, False, True), "cpu")
-        self.assertEqual(select_backend("xpbd", True, False, False, xpbd=True), "xpbd")
+        self.assertEqual(select_backend("auto", True), "deme")
+        self.assertEqual(select_backend("deme", True), "deme")
+        self.assertEqual(select_backend("xpbd", False, xpbd=True), "xpbd")
         # auto must never silently switch to xpbd screening when deme is absent.
         with self.assertRaises(ValueError):
-            select_backend("auto", True, False, True, xpbd=True)
-        for backend, moving in (("cpu", True), ("auto", True), ("deme", False), ("xpbd", False)):
+            select_backend("auto", False, xpbd=True)
+        for backend in ("auto", "deme", "xpbd"):
             with self.assertRaises(ValueError):
-                select_backend(backend, moving, False, True)
+                select_backend(backend, False, xpbd=False)
 
     def test_invalid_inputs(self):
-        for args in (dict(count=0), dict(count=True), dict(seed=-1), dict(dt=0),
-                     dict(drive_ms=0), dict(mu=np.nan), dict(motion={"missing": {"rpm": 3}})):
+        for args in (dict(count=0), dict(count=True), dict(seed=-1), dict(dt=0), dict(dt=.0005),
+                     dict(backend="cpu"), dict(drive_ms=0), dict(mu=np.nan),
+                     dict(motion={"missing": {"rpm": 3}})):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 Study(**args).validate(fixture())
 
-    @unittest.skipUnless(importlib.util.find_spec("pybullet"), "install [cpu]")
     def test_contacts_reports_and_replay(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock_deme_solver():
             root = Path(tmp)
             fixture().save(root / "scene.npz")
-            study = Study(count=1, backend="cpu", settle_ms=0, drive_ms=120, hold_ms=10)
+            study = Study(count=1, backend="deme", settle_ms=0, drive_ms=120, hold_ms=10)
             report = run(root / "scene.npz", study, root / "trial")
             self.assertEqual(report["sensors"]["release"]["exited"], 1)
             with np.load(root / "trial/trace.npz") as trace:
@@ -44,7 +65,7 @@ class StudyTests(unittest.TestCase):
                 self.assertAlmostEqual(z[0] - z[40], 9810 * .04**2 / 2, delta=.11)
             self.assertEqual(report["sensors"]["delivery"]["exited"], 0)
             self.assertEqual(compare(report, report)["delivery"]["drive_exits"], 0)
-            for key, value in [("backend", "deme"), ("settling_suspect", True),
+            for key, value in [("backend", "xpbd"), ("settling_suspect", True),
                                ("initial_sha256", "wrong")]:
                 with self.assertRaises(ValueError):
                     compare(report, {**report, key: value})

@@ -31,20 +31,17 @@ def available():
         pass
     xpbd = find_spec("newton") is not None and find_spec("warp") is not None
     return dict(cuda=cuda, deme=find_spec("deme") is not None,
-                cpu=find_spec("pybullet") is not None, xpbd=xpbd,
-                newton=xpbd and find_spec("mujoco_warp") is not None)
+                xpbd=xpbd, newton=xpbd and find_spec("mujoco_warp") is not None)
 
 
-def select_backend(request, moving, gpu, cpu, xpbd=False):
+def select_backend(request, gpu, xpbd=False):
     if request == "xpbd":
         if xpbd:
             return "xpbd"
-        raise ValueError("need [xpbd] and CUDA for XPBD runs")
+        raise ValueError("need [newton] and CUDA for XPBD runs")
     if request in ("auto", "deme") and gpu:
         return "deme"
-    if request in ("auto", "cpu") and cpu and not moving:
-        return "cpu"
-    raise ValueError("need [deme] and CUDA for GPU or moving scenes; [cpu] supports static walls only")
+    raise ValueError("need [deme] and CUDA for GPU runs")
 
 
 def number(v):
@@ -83,12 +80,12 @@ class Study:
                ) or not self.count or not self.drive_ms:
             raise ValueError("use positive count and drive_ms; nonnegative integer seed and times")
         if (self.mu is not None and (not number(self.mu) or self.mu < 0)
-                or self.backend not in ("auto", "deme", "cpu", "xpbd")):
+                or self.backend not in ("auto", "deme", "xpbd")):
             raise ValueError("invalid friction or backend")
         if self.wall_restitution is not None and (
                 not number(self.wall_restitution) or not 0 <= self.wall_restitution <= 1):
             raise ValueError("wall_restitution must be between 0 and 1")
-        if self.dt is not None and self.dt not in (12.5e-6, 25e-6, .0005):
+        if self.dt is not None and self.dt not in (12.5e-6, 25e-6):
             raise ValueError("unsupported timestep (seconds)")
         if not isinstance(self.motion, dict):
             raise ValueError("motion must map wall names to drives")
@@ -138,13 +135,11 @@ def _prepare_seed(scene, study, lot):
 def _resolve_backend(study, mu, cor):
     caps = available()
     backend = select_backend(
-        study.backend, bool(study.motion),
-        caps["cuda"] and caps["deme"], caps["cpu"],
+        study.backend,
+        caps["cuda"] and caps["deme"],
         caps["cuda"] and caps["xpbd"],
     )
-    dt = study.dt or (25e-6 if backend in ("deme", "xpbd") else .0005)
-    if backend in ("deme", "xpbd") and dt > 25e-6:
-        raise ValueError(f"use 12.5 or 25 microseconds for {backend.upper()}")
+    dt = study.dt or 25e-6
     if backend == "xpbd":
         xpbd_wall_mu(mu)
     resolved = Study(**{**asdict(study), "backend": backend, "dt": dt,
@@ -171,9 +166,9 @@ def _finalize_run(out, archive, scene, study, resolved, backend, bench, sample, 
     (out / "scene.npz").write_bytes(archive)
     trace = out / "trace.npz"
     np.savez_compressed(trace, positions=frames)
-    solver_pkg = {"deme": "deme", "xpbd": "newton", "cpu": "pybullet"}[backend]
+    solver_pkg = {"deme": "deme", "xpbd": "newton"}[backend]
     report = dict(format="beansim-study-1", backend=backend, requested=study.backend,
-                  fallback=study.backend == "auto" and backend == "cpu",
+                  fallback=False,
                   solver_version=version(solver_pkg),
                   package_version=version("bean-simulation"), parameters=asdict(resolved),
                   lot=sample, calibration=bench, initial_mass_g=float(masses.sum()),
@@ -198,7 +193,7 @@ def run(path, study, out, *, lot=None, calibration=None):
     mu, cor, bench = _resolve_materials(study, calibration)
     beans, sample, masses, pos, q = _prepare_seed(scene, study, lot)
     backend, resolved = _resolve_backend(study, mu, cor)
-    solver = {"deme": dynamics.deme, "xpbd": dynamics.xpbd, "cpu": dynamics.cpu}[backend]
+    solver = {"deme": dynamics.deme, "xpbd": dynamics.xpbd}[backend]
     frames = [pos]
     for step, new in enumerate(solver(scene, resolved, pos, q, beans), 1):
         if new.shape != pos.shape or not np.isfinite(new).all():

@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
-import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 from test_scene import Plate, fixture
+from test_study import mock_deme_solver
 
 from bean_simulation.cad import mesh
 from bean_simulation.scene import Scene
@@ -29,12 +29,11 @@ class OpenUSDTests(unittest.TestCase):
             self.assertIn('custom string beansim:name = "base-plate"', text)
             self.assertIn('def Mesh "top_release"', text)
 
-    @unittest.skipUnless(importlib.util.find_spec("pybullet"), "install [cpu]")
     def test_run_export_hash_check_and_stride(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock_deme_solver():
             root = Path(tmp)
             fixture().save(root / "scene.npz")
-            study = Study(count=2, backend="cpu", settle_ms=0, drive_ms=40, hold_ms=10)
+            study = Study(count=2, backend="deme", settle_ms=0, drive_ms=40, hold_ms=10)
             run(root / "scene.npz", study, root / "trial")
             usd = export_run(root / "trial", stride=10, bean_shape="ellipsoid")
             text = usd.read_text(encoding="utf-8")

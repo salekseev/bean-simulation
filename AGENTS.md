@@ -17,25 +17,25 @@ start from the [README](README.md); contributors from
 | `measurements.py` | `Bean`, lot resampling and wall calibration from CSV |
 | `flow.py`, `contacts.py` | Discharge summary, settling diagnostics, in-flight attribution, opposed loads, multi-bean bridges, pinch events |
 | `engine.py` | Material constants and DEME helpers; takes a solver object |
-| `dynamics.py` | DEME and PyBullet pour loops; imports each solver inside its function |
-| `study.py` | `Study`, backend choice, `run`, `compare`, `beansim-study-1` report |
+| `dynamics.py` | DEME (single and batched) and XPBD pour loops; imports each solver inside its function |
+| `study.py` | `Study`, backend choice, `run`, `run_batch`, `compare`, `beansim-study-1` report |
 | `replay.py`, `templates/replay.html`, `usd.py`, `cli.py` | Replay HTML template, OpenUSD `.usda` export and the `bean-simulation` command |
 | `xpbd.py`, `newton.py` | Optional Newton adapters; import `newton` and `warp` at module top |
 | `skills/bean-simulation/` | MIT agent skill, packaged as `bean_simulation.skills` |
-| `tests/` | `unittest` suite; PyBullet tests skip without the `cpu` extra |
+| `tests/` | `unittest` suite; runs in full with NumPy only (no CUDA required) |
 | `examples/` | Illustrative scenes, studies and synthetic CSV fixtures |
 | `.github/` | CI, release guard and [release process](.github/RELEASING.md) |
 
 ## Commands
 
-Run from the repository root. Add `--extra deme` on Linux with CUDA.
+Run from the repository root. Add `--extra deme` (and `--extra newton`) on Linux with CUDA.
 
 ```sh
-uv sync --python 3.12 --extra cpu
+uv sync --python 3.12
 uv run --no-sync python -m unittest discover -s tests -v
 uv run --no-sync python -m unittest discover -s tests -p test_flow.py -v
 uv run --no-sync python examples/hopper.py && uv run --no-sync bean-simulation check hopper.npz --strict
-uv run --no-sync python -c "import sys, bean_simulation.cli; assert not {'deme', 'pybullet', 'newton', 'warp'} & set(sys.modules)"
+uv run --no-sync python -c "import sys, bean_simulation.cli; assert not {'deme', 'newton', 'warp'} & set(sys.modules)"
 uv run --no-sync bean-simulation doctor
 ```
 

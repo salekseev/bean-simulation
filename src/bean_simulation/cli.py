@@ -33,7 +33,7 @@ def parser():
     p.add_argument("--study", type=Path, help="JSON object of Study parameters")
     p.add_argument("--lot", type=Path, help="resample measured dimensions and mass from CSV")
     p.add_argument("--calibration", type=Path, help="steady sliding and rebound measurements CSV")
-    p.add_argument("--backend", choices=("auto", "deme", "cpu", "xpbd"))
+    p.add_argument("--backend", choices=("auto", "deme", "xpbd"))
     p.add_argument("--seeds", nargs="+", type=int, help="one subdirectory per seed (batched on DEME)")
     p.add_argument("--out", type=Path, required=True)
     p = commands.add_parser("compare")
