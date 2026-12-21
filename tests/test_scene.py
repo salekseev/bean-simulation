@@ -52,3 +52,37 @@ class Scenes(unittest.TestCase):
         self.assertIn("bad_sensor", [f["code"] for f in s.check()])
         s.walls["base"][0][0, 0] = np.nan
         self.assertIn("invalid_mesh", [f["code"] for f in s.check()])
+
+    def test_geometry_warnings_and_annular_control(self):
+        # Planted capped sensor: wall plate sits coplanar with sensor disk at z=0.
+        capped = Scene((-15, 15, -15, 15), 20)
+        capped.wall("base", *mesh([Plate()]))
+        capped.sensor("outlet", (0, 0, 0), 10)
+        self.assertIn("capped_sensor", [f["code"] for f in capped.check()])
+
+        # Open annular rim at z=0 around r=10 must NOT trigger capped_sensor.
+        ring = Scene((-15, 15, -15, 15), 20)
+        angles = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+        inner = np.column_stack((10.0 * np.cos(angles), 10.0 * np.sin(angles), np.zeros(32)))
+        outer = np.column_stack((14.0 * np.cos(angles), 14.0 * np.sin(angles), np.zeros(32)))
+        v = np.vstack((inner, outer))
+        f = []
+        for i in range(32):
+            j = (i + 1) % 32
+            f.extend(((i, i + 32, j + 32), (i, j + 32, j)))
+        ring.wall("annulus", v, f)
+        ring.sensor("outlet", (0, 0, 0), 10)
+        self.assertEqual(ring.check(), [])
+
+        # Planted feed outside wall bounds.
+        shifted = Scene((100, 140, 100, 140), 20)
+        shifted.wall("base", *mesh([Plate()]))
+        shifted.sensor("release", (0, 0, 12), 10)
+        self.assertIn("feed_outside_walls", [f["code"] for f in shifted.check()])
+
+        # Planted meter-scaled walls (< 2 * RADIUS).
+        tiny = Scene((-15, 15, -15, 15), 20)
+        pv, pf = mesh([Plate()])
+        tiny.wall("base", pv * 0.001, pf)
+        tiny.sensor("release", (0, 0, 12), 10)
+        self.assertIn("tiny_walls", [f["code"] for f in tiny.check()])
