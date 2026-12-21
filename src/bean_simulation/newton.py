@@ -8,6 +8,7 @@ import numpy as np
 import warp as wp
 
 from .engine import MM
+from .xpbd import _capture_pair, _pipeline_overflow_inputs, _record_pipeline_overflow, _substeps
 
 
 @wp.kernel
@@ -74,12 +75,15 @@ class Hinge:
 
     def samples(self, *, dt, settle, ramp, rpm, limit, duration):
         """Yield angle (degrees), resisting torque (N mm), XYZ in mm + XYZW and force pairs every ms."""
+        steps = _substeps(dt)
         model = self.model
         solver = newton.solvers.SolverMuJoCo(model, use_mujoco_contacts=False, integrator="implicitfast",
                                             nconmax=128, njmax=1600)
         pipeline = newton.CollisionPipeline(model, broad_phase="explicit", rigid_contact_max=128,
-                                            soft_contact_max=0)
+                                            soft_contact_max=0, verify_buffers=False)
         contacts = pipeline.contacts()
+        pipe_peak = wp.zeros(2, dtype=wp.int32, device=model.device)
+        overflow_inputs = _pipeline_overflow_inputs(pipeline, contacts, pipe_peak, model.device)
         kinds = solver.ObservableKind
         obs = solver.observables(kinds={kinds.CONTACT_F, kinds.QFRC_CONSTRAINT, kinds.OVERFLOW},
                                  contacts=contacts)
@@ -92,32 +96,31 @@ class Hinge:
             wp.launch(_drive, dim=1, inputs=[index, dt, ramp, math.radians(6*rpm), limit*.001,
                                              self.inertia/.0004, src.joint_qd, control.joint_f])
             pipeline.collide(src, contacts)
+            wp.launch(_record_pipeline_overflow, dim=1, inputs=overflow_inputs)
             solver.step(src, dst, control, contacts, dt, observables=obs)
             wp.launch(_finish, dim=1, inputs=[index, obs.overflow, dst.joint_q, dst.joint_qd,
                                               dst.body_q, dst.body_qd])
 
-        # Warm up outside capture. Count both real steps in the first sample.
-        steps = round(.001/dt)
-        if steps < 2 or steps % 2 or not math.isclose(steps*dt, .001):
-            raise ValueError("need an even number of substeps per millisecond")
-        step(state, other)
-        step(other, state)
-        with wp.ScopedCapture(device=model.device) as capture:
-            step(state, other)
-            step(other, state)
+        graph = _capture_pair(model.device, step, state, other)
         for i in range(round((settle+duration)*1000)):
             for _ in range(steps//2 - (i == 0)):
-                wp.capture_launch(capture.graph)
-            if index.numpy()[1]:
+                wp.capture_launch(graph)
+            if index.numpy()[1] or pipe_peak.numpy()[1]:
                 raise RuntimeError("Newton contact or solver buffer overflow")
             angle = math.degrees(state.joint_q.numpy()[0])
             torque = -float(obs.qfrc_constraint.numpy()[0])*1000
             pose = state.body_q.numpy()[1]
             pose[:3] /= MM
-            count = contacts.rigid_contact_count.numpy()[0]
-            a = contacts.rigid_contact_shape0.numpy()[:count]
-            b = contacts.rigid_contact_shape1.numpy()[:count]
-            force = obs.contact_f.numpy()[:count, :3]
-            if not (np.isfinite([angle, torque, *pose]).all() and np.isfinite(force).all()):
+            count = int(contacts.rigid_contact_count.numpy()[0])
+            if count:
+                a = contacts.rigid_contact_shape0.numpy()[:count]
+                b = contacts.rigid_contact_shape1.numpy()[:count]
+                force = obs.contact_f.numpy()[:count, :3]
+                if not np.isfinite(force).all():
+                    raise RuntimeError("nonfinite Newton state or force")
+                pairs = list(zip(a.tolist(), b.tolist(), force, strict=True))
+            else:
+                pairs = []
+            if not np.isfinite([angle, torque, *pose]).all():
                 raise RuntimeError("nonfinite Newton state or force")
-            yield angle, torque, pose, list(zip(a.tolist(), b.tolist(), force, strict=True))
+            yield angle, torque, pose, pairs

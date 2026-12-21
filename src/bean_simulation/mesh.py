@@ -41,18 +41,18 @@ def bean_mesh(dimensions, shape="grooved", segments=32):
     v *= np.array([thick, width, length]) / np.ptp(v, axis=0)
 
     # Reflect the diagonal on opposite halves of the surface to preserve symmetry.
-    idx = np.arange(1, len(v)-1).reshape(-1, segments)
+    idx = np.arange(1, len(v) - 1).reshape(-1, segments)
     nxt = np.roll(idx, -1, axis=1)
-    faces = [(0, j, i) for i, j in zip(idx[0], nxt[0])]
-    for row in range(len(idx)-1):
-        for col, (i, j) in enumerate(zip(idx[row], nxt[row])):
-            k, m = i + segments, j + segments
-            if (row < (len(idx)-1)//2) == (col < segments//2):
-                faces.extend(((i, j, m), (i, m, k)))
-            else:
-                faces.extend(((i, j, k), (j, m, k)))
-    faces.extend((i, j, len(v)-1) for i, j in zip(idx[-1], nxt[-1]))
-    f = np.asarray(faces)
+    i, j = idx[:-1], nxt[:-1]
+    k, m = i + segments, j + segments
+    rows = np.arange(len(idx) - 1)[:, None] < (len(idx) - 1) // 2
+    cols = np.arange(segments)[None, :] < segments // 2
+    quad_a = np.stack((np.stack((i, j, m), axis=-1), np.stack((i, m, k), axis=-1)), axis=2)
+    quad_b = np.stack((np.stack((i, j, k), axis=-1), np.stack((j, m, k), axis=-1)), axis=2)
+    body = np.where((rows == cols)[:, :, None, None], quad_a, quad_b).reshape(-1, 3)
+    south = np.column_stack((np.zeros(segments, int), nxt[0], idx[0]))
+    north = np.column_stack((idx[-1], nxt[-1], np.full(segments, len(v) - 1, int)))
+    f = np.vstack((south, body, north))
 
     # Signed tetrahedra with the origin. Uniform density, independent of total mass.
     det = np.linalg.det(v[f])
