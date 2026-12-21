@@ -23,7 +23,19 @@ pivot once. Do not pass a print orientation or subtract the pivot again.
 The feed rectangle must fit inside the open rim. Sensors are horizontal
 disks, not walls. Inspect world bounds and ensure the outlet is uncapped;
 `bean-simulation check --strict` also warns on coplanar capped sensors, feeds
-disjoint from wall XY bounds and meter-scale walls. You can export a static
-scene to OpenUSD with `bean-simulation usd scene.npz` for 3D inspection.
-Plant an offset pivot or capped outlet in a device test; the generic checker
-cannot infer the intended assembly. Record omitted parts and simplifications.
+disjoint from wall XY bounds and meter-scale walls. Export a static scene with
+`bean-simulation usd scene.npz` (and take a section `cad model snapshot` of
+the source CAD) to visually verify pivots, feed opening and clearance before
+pouring.
+
+## Planted-fault device checks
+
+The generic checker cannot infer intended assembly datums. Pair every device
+export with a CPU unit test that verifies:
+
+- world bounds, pivot positions and open outlet on the real export;
+- a planted broken scene (e.g. a cap across the outlet disk, a shifted pivot or
+  a missing wall) is actively rejected by your device check.
+
+Record any omitted CAD features (fasteners, buried cuts, lids) in the export
+script and study report.

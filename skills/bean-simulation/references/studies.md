@@ -13,6 +13,8 @@ and the MuJoCo coupon adapter (`bean_simulation.newton`). `--backend auto` alway
 selects DEME and never silently substitutes XPBD. Multiple `--seeds` on DEME
 batch spatially on one GPU while writing separate per-seed folders.
 
+## Measured lots and wall calibration
+
 If supplied, give both variants the same `--lot beans.csv` (one bean per
 `length_mm,width_mm,thickness_mm,mass_g` row) and `--calibration wall.csv`
 (`slide_deg,drop_mm,rebound_mm`). Run `uv run --no-sync bean-simulation
@@ -21,6 +23,8 @@ normal bounce trials, not angle of repose. Do not mix explicit `mu` or
 `wall_restitution` with a calibration file. Do not invent missing measurements.
 Results embed sampled rows; obtain permission before sharing them.
 
+## Study JSON and escalation (XPBD → DEME)
+
 Use a JSON study, for example
 `{"count":12,"settle_ms":100,"drive_ms":300,"hold_ms":200,"motion":{"wheel":{"rpm":20}}}`.
 An empty motion map is a gravity pour. A wall can instead take
@@ -28,11 +32,15 @@ An empty motion map is a gravity pour. A wall can instead take
 translation. Both commands are estimates until measured.
 
 ```sh
-uv run --no-sync bean-simulation run base.npz --study study.json --backend deme --seeds 8 9 --out runs/base
-uv run --no-sync bean-simulation run next.npz --study study.json --backend deme --seeds 8 9 --out runs/next
-uv run --no-sync bean-simulation compare runs/base/8 runs/next/8
-uv run --no-sync bean-simulation replay runs/next/8
-uv run --no-sync bean-simulation usd runs/next/8 --stride 5
+# Fast bulk screening across candidates with Newton XPBD ([newton] extra, mu >= 0.225)
+uv run --no-sync bean-simulation run cand.npz --study bulk.json --backend xpbd --seeds 8 9 --out runs/screen
+
+# Confirm finalists with DEME (multiple --seeds batch spatially on one GPU)
+uv run --no-sync bean-simulation run base.npz --study study.json --backend deme --seeds 8 9 10 11 --out runs/base
+uv run --no-sync bean-simulation run cand.npz --study study.json --backend deme --seeds 8 9 10 11 --out runs/cand
+uv run --no-sync bean-simulation compare runs/base/8 runs/cand/8
+uv run --no-sync bean-simulation replay runs/cand/8
+uv run --no-sync bean-simulation usd runs/cand/8 --stride 5
 ```
 
 `usd` writes a Z-up, millimetre-scale OpenUSD (`.usda`) stage with

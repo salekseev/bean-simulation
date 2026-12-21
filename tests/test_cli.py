@@ -31,7 +31,16 @@ class CLI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.command("skill", "install", d)
             path = Path(d) / "bean-simulation"
-            for asset in ("SKILL.md", "agents/openai.yaml", "references/cad.md", "LICENSE"):
+            for asset in (
+                "SKILL.md",
+                "agents/openai.yaml",
+                "references/cad.md",
+                "references/studies.md",
+                "references/evidence.md",
+                "references/visual-feedback.md",
+                "references/guardrails.md",
+                "LICENSE",
+            ):
                 self.assertTrue((path / asset).is_file())
             self.command("skill", "install", d, status=2)
 
