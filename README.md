@@ -29,7 +29,7 @@ bean-simulation doctor
 | none | scene checks, calibration, comparison, replay | NumPy |
 | `cpu` | PyBullet pours, static walls only | may need a C++ build |
 | `deme` | DEME GPU pours, static and moving walls | Linux, Python 3.12, NVIDIA driver for CUDA 12.8 |
-| `xpbd` | Newton and Warp for `bean_simulation.xpbd` | Python 3.11+, CUDA |
+| `xpbd` | Newton and Warp for `--backend xpbd` screening pours and `bean_simulation.xpbd` | Python 3.11+, CUDA |
 | `newton` | `xpbd` plus MuJoCo Warp for `bean_simulation.newton` | Python 3.11+, CUDA |
 
 In another uv project, use `uv add --python 3.12 'bean-simulation[deme,cpu]'`.
@@ -72,12 +72,16 @@ Each command prints JSON and exits 1 on a failed check, 2 on an error.
 | `run SCENE --out DIR` | Pour beans. Takes `--study`, `--seeds`, `--backend`, `--lot`, `--calibration`. |
 | `compare BASE CANDIDATE` | Candidate minus baseline first-crossing counts for matched runs. |
 | `replay RUN` | Check the archive hashes and write a self-contained `replay.html`. |
+| `usd SOURCE` | Export a `.npz` scene or hash-verified run folder to OpenUSD (`.usda`) for Omniverse / `usdview`. |
 | `calibrate CSV` | Estimate wall friction and restitution from bench trials. |
 | `skill install DIR` | Copy the agent skill into `DIR/bean-simulation`. |
 
 `--backend auto` prefers DEME; only static walls can fall back to PyBullet.
-Use `--backend cpu` deliberately, as an independent control. The result
-records the solver, and a failure never retries on another one.
+Use `--backend cpu` deliberately as an independent control, or `--backend xpbd`
+for fast GPU bulk screening (requires `[xpbd]` and wall friction `mu >= 0.225`).
+Passing multiple `--seeds` on DEME automatically batches them spatially on one
+GPU while writing identical per-seed run folders. The result records the solver,
+and a failure never retries on another one.
 A run folder holds `scene.npz`, `trace.npz` (centroids every 1 ms) and
 `result.json`. A `--study` JSON sets phase lengths, timestep, friction and
 prescribed wall `motion`. Read the
@@ -105,12 +109,17 @@ uv run --no-sync bean-simulation run hopper.npz --lot examples/synthetic-lot.csv
   `wall_restitution`. Validate on separately measured discharge and loose
   release trials, not on the calibration trials.
 
-## Python adapters
+## Python adapters and OpenUSD
 
 Device studies build on `bean_simulation.scene`, `cad`, `mesh` (grooved and
-ellipsoid beans) and `contacts` (opposed loads, pinch events). With CUDA,
-`xpbd.samples` steps a caller-built Newton model and `newton.Hinge` drives
-one mesh bean against a hinged part. Neither is a CLI backend. Read the
+ellipsoid beans), `flow` (`discharge`, `settling_anomalies`, `check_containment`,
+`in_flight`), `contacts` (`opposed`, multi-bean `bridges`, `pinch_events`) and
+`usd` (`export_scene`, `export_run`, `contact_segments` writing `upAxis = "Z"`,
+`metersPerUnit = 0.001` `.usda` stages with optional `BasisCurves` force-chain
+overlays for Omniverse Realtime Viewer / `ovrtx`, Newton `ViewerUSD`/`ViewerRTX`,
+or Blender). With CUDA, `xpbd.samples` steps a caller-built Newton model and
+`newton.Hinge` drives one mesh bean against a hinged part (`newton.Hinge` is a
+Python adapter, not a CLI backend). Read the
 [evidence limits](https://github.com/salekseev/bean-simulation/blob/main/skills/bean-simulation/references/evidence.md)
 before calling a pinch or shape effect real.
 

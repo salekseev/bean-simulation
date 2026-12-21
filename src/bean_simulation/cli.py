@@ -12,7 +12,8 @@ from zipfile import BadZipFile
 from .measurements import calibrate
 from .replay import read_result, render
 from .scene import Scene
-from .study import Study, available, compare, run
+from .study import Study, available, compare, run, run_batch
+from .usd import export_run, export_scene
 
 
 def parser():
@@ -32,45 +33,38 @@ def parser():
     p.add_argument("--study", type=Path, help="JSON object of Study parameters")
     p.add_argument("--lot", type=Path, help="resample measured dimensions and mass from CSV")
     p.add_argument("--calibration", type=Path, help="steady sliding and rebound measurements CSV")
-    p.add_argument("--backend", choices=("auto", "deme", "cpu"))
-    p.add_argument("--seeds", nargs="+", type=int, help="one subdirectory per seed")
+    p.add_argument("--backend", choices=("auto", "deme", "cpu", "xpbd"))
+    p.add_argument("--seeds", nargs="+", type=int, help="one subdirectory per seed (batched on DEME)")
     p.add_argument("--out", type=Path, required=True)
     p = commands.add_parser("compare")
     p.add_argument("baseline", type=Path)
     p.add_argument("candidate", type=Path)
     commands.add_parser("replay").add_argument("folder", type=Path)
+    p = commands.add_parser("usd", help="export a scene archive or run folder to OpenUSD (.usda)")
+    p.add_argument("source", type=Path, help="scene .npz file or run folder")
+    p.add_argument("--out", type=Path, help="output .usda path")
+    p.add_argument("--stride", type=int, default=1, help="frame stride in ms for run exports")
+    p.add_argument("--shape", choices=("grooved", "ellipsoid"), default="grooved",
+                   help="prototype bean mesh for run exports")
     p = commands.add_parser("skill")
     p.add_argument("action", choices=["install"])
     p.add_argument("directory", type=Path, help="parent directory for bean-simulation/")
     return root
 
 
-def execute(args):
-    if args.command == "doctor":
-        return {"version": version("bean-simulation"), **available()}
-    if args.command == "calibrate":
-        return calibrate(args.csv)
-    if args.command == "skill":
-        path = args.directory / "bean-simulation"
-        shutil.copytree(files("bean_simulation.skills") / "bean-simulation", path)
-        return {"installed": str(path)}
-    if args.command == "replay":
-        return {"html": str(render(args.folder))}
-    if args.command == "compare":
-        return compare(read_result(args.baseline), read_result(args.candidate))
-    if args.command == "run":
-        params = json.loads(args.study.read_text()) if args.study else {}
-        if not isinstance(params, dict):
-            raise ValueError("study must be a JSON object")
-        if args.backend:
-            params["backend"] = args.backend
-        inputs = {"lot": args.lot, "calibration": args.calibration}
-        if not args.seeds:
-            return run(args.scene, Study(**params), args.out, **inputs)
-        if len(set(args.seeds)) != len(args.seeds) or min(args.seeds) < 0 or args.out.exists():
-            raise ValueError("use unique nonnegative seeds and a fresh directory")
-        return {seed: run(args.scene, Study(**{**params, "seed": seed}), args.out / str(seed), **inputs)
-                for seed in args.seeds}
+def _cmd_run(args):
+    params = json.loads(args.study.read_text()) if args.study else {}
+    if not isinstance(params, dict):
+        raise ValueError("study must be a JSON object")
+    if args.backend:
+        params["backend"] = args.backend
+    inputs = {"lot": args.lot, "calibration": args.calibration}
+    if not args.seeds:
+        return run(args.scene, Study(**params), args.out, **inputs)
+    return run_batch(args.scene, Study(**params), args.seeds, args.out, **inputs)
+
+
+def _cmd_scene(args):
     scene = Scene.load(args.scene)
     if args.command == "inspect":
         scene.validate()
@@ -78,6 +72,38 @@ def execute(args):
     findings = scene.check()
     return {"ok": not any(args.strict or f["severity"] == "error" for f in findings),
             "findings": findings}
+
+
+def _cmd_usd(args):
+    if args.source.is_dir():
+        path = export_run(args.source, args.out, stride=args.stride, bean_shape=args.shape)
+    else:
+        out = args.out or args.source.with_suffix(".usda")
+        path = export_scene(Scene.load(args.source), out)
+    return {"usd": str(path)}
+
+
+def _cmd_skill(args):
+    path = args.directory / "bean-simulation"
+    shutil.copytree(files("bean_simulation.skills") / "bean-simulation", path)
+    return {"installed": str(path)}
+
+
+_HANDLERS = {
+    "doctor": lambda _args: {"version": version("bean-simulation"), **available()},
+    "calibrate": lambda args: calibrate(args.csv),
+    "skill": _cmd_skill,
+    "replay": lambda args: {"html": str(render(args.folder))},
+    "compare": lambda args: compare(read_result(args.baseline), read_result(args.candidate)),
+    "run": _cmd_run,
+    "inspect": _cmd_scene,
+    "check": _cmd_scene,
+    "usd": _cmd_usd,
+}
+
+
+def execute(args):
+    return _HANDLERS[args.command](args)
 
 
 def main():

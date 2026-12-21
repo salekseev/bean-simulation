@@ -15,11 +15,11 @@ start from the [README](README.md); contributors from
 | `cad.py` | Weld build123d tessellations into pivot-local meshes |
 | `mesh.py` | Grooved and ellipsoid bean meshes with principal inertia |
 | `measurements.py` | `Bean`, lot resampling and wall calibration from CSV |
-| `flow.py`, `contacts.py` | Discharge summary, settling diagnostic, opposed loads, pinch events |
+| `flow.py`, `contacts.py` | Discharge summary, settling diagnostics, in-flight attribution, opposed loads, multi-bean bridges, pinch events |
 | `engine.py` | Material constants and DEME helpers; takes a solver object |
 | `dynamics.py` | DEME and PyBullet pour loops; imports each solver inside its function |
 | `study.py` | `Study`, backend choice, `run`, `compare`, `beansim-study-1` report |
-| `replay.py`, `cli.py` | Replay HTML and the `bean-simulation` command |
+| `replay.py`, `templates/replay.html`, `usd.py`, `cli.py` | Replay HTML template, OpenUSD `.usda` export and the `bean-simulation` command |
 | `xpbd.py`, `newton.py` | Optional Newton adapters; import `newton` and `warp` at module top |
 | `skills/bean-simulation/` | MIT agent skill, packaged as `bean_simulation.skills` |
 | `tests/` | `unittest` suite; PyBullet tests skip without the `cpu` extra |

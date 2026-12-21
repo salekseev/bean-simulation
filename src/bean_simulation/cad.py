@@ -3,6 +3,8 @@
 """CAD bridge. The caller supplies build123d shapes; importing needs only NumPy."""
 import numpy as np
 
+from .scene import _face_double_areas
+
 
 def mesh(solids, pivot=(0, 0, 0), tolerance=.04, angle=.2):
     """Weld per-face vertices within each solid. Return pivot-local mm and triangles."""
@@ -13,8 +15,7 @@ def mesh(solids, pivot=(0, 0, 0), tolerance=.04, angle=.2):
         if not len(fs) or not np.isfinite(v).all():
             raise ValueError("empty or nonfinite CAD surface")
         f = index.reshape(-1)[fs]
-        a, b, c = v[f].transpose(1, 0, 2)
-        good = np.linalg.norm(np.cross(b - a, c - a), axis=1) >= 1e-9
+        good = _face_double_areas(v, f) >= 1e-9
         if not good.any():
             raise ValueError("degenerate CAD surface")
         faces.append(f[good] + sum(map(len, vertices)))

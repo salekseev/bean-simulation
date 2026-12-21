@@ -21,6 +21,9 @@ scene.save("scene.npz")
 Use mm and +Z up. `mesh` welds each solid independently and subtracts the
 pivot once. Do not pass a print orientation or subtract the pivot again.
 The feed rectangle must fit inside the open rim. Sensors are horizontal
-disks, not walls. Inspect world bounds and ensure the outlet is uncapped.
+disks, not walls. Inspect world bounds and ensure the outlet is uncapped;
+`bean-simulation check --strict` also warns on coplanar capped sensors, feeds
+disjoint from wall XY bounds and meter-scale walls. You can export a static
+scene to OpenUSD with `bean-simulation usd scene.npz` for 3D inspection.
 Plant an offset pivot or capped outlet in a device test; the generic checker
 cannot infer the intended assembly. Record omitted parts and simplifications.
