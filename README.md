@@ -8,7 +8,7 @@
 
 Study coffee bean flow through CAD hoppers, grinder inlets, rotary feeders
 and vibrating chutes. Export collision meshes and measurement disks from a
-CAD model, pour seeded beans on a GPU (DEME) or CPU (PyBullet) solver, and
+CAD model, pour seeded beans on a GPU solver (DEME or Newton XPBD), and
 compare when each bean first crosses each disk in two design variants.
 Units are mm, g and s, +Z up, with XYZW rotations.
 
@@ -20,30 +20,28 @@ Units are mm, g and s, +Z up, with XYZW rotations.
 ## Install
 
 ```sh
-uv tool install --python 3.12 'bean-simulation[deme,cpu]'
+uv tool install --python 3.12 'bean-simulation[deme]'
 bean-simulation doctor
 ```
 
 | Extra | Adds | Needs |
 |---|---|---|
-| none | scene checks, calibration, comparison, replay | NumPy |
-| `cpu` | PyBullet pours, static walls only | may need a C++ build |
-| `deme` | DEME GPU pours, static and moving walls | Linux, Python 3.12, NVIDIA driver for CUDA 12.8 |
-| `xpbd` | Newton and Warp for `--backend xpbd` screening pours and `bean_simulation.xpbd` | Python 3.11+, CUDA |
-| `newton` | `xpbd` plus MuJoCo Warp for `bean_simulation.newton` | Python 3.11+, CUDA |
+| none | scene checks, calibration, comparison, replay, OpenUSD export | NumPy |
+| `deme` | DEME GPU pours, static and moving walls (default) | Linux, Python 3.12, NVIDIA driver for CUDA 12.8 |
+| `newton` | Newton, Warp and MuJoCo Warp for `--backend xpbd` pours, `bean_simulation.xpbd` and `bean_simulation.newton` | Python 3.11+, CUDA |
 
-In another uv project, use `uv add --python 3.12 'bean-simulation[deme,cpu]'`.
+In another uv project, use `uv add --python 3.12 'bean-simulation[deme]'`.
 `doctor` checks that modules and drivers are present, not numerical
 stability. Run DEME from the installed tool or a synced project: a temporary
 `uv run --with` overlay can miss DEME's JIT kernel sources.
 
 ## Quickstart
 
-The examples live in the repository. Without CUDA, omit `--extra deme`.
+The examples live in the repository.
 
 ```sh
 git clone https://github.com/salekseev/bean-simulation.git && cd bean-simulation
-uv sync --python 3.12 --extra deme --extra cpu
+uv sync --python 3.12 --extra deme
 uv run --no-sync python examples/hopper.py
 uv run --no-sync bean-simulation check hopper.npz --strict
 uv run --no-sync bean-simulation run hopper.npz --seeds 8 9 --out runs/baseline
@@ -51,7 +49,7 @@ uv run --no-sync bean-simulation replay runs/baseline/8
 ```
 
 Open `runs/baseline/8/replay.html` locally. It shows commanded wall motion
-and measured centroid paths, not contact forces. Moving walls need DEME:
+and measured centroid paths, not contact forces. Moving walls:
 
 ```sh
 uv run --no-sync python examples/vibrating_chute.py
@@ -76,9 +74,8 @@ Each command prints JSON and exits 1 on a failed check, 2 on an error.
 | `calibrate CSV` | Estimate wall friction and restitution from bench trials. |
 | `skill install DIR` | Copy the agent skill into `DIR/bean-simulation`. |
 
-`--backend auto` prefers DEME; only static walls can fall back to PyBullet.
-Use `--backend cpu` deliberately as an independent control, or `--backend xpbd`
-for fast GPU bulk screening (requires `[xpbd]` and wall friction `mu >= 0.225`).
+`--backend auto` selects DEME on CUDA. Use `--backend xpbd` deliberately
+for fast GPU bulk screening (requires `[newton]` and wall friction `mu >= 0.225`).
 Passing multiple `--seeds` on DEME automatically batches them spatially on one
 GPU while writing identical per-seed run folders. The result records the solver,
 and a failure never retries on another one.

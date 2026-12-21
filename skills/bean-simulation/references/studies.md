@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Matched studies
 
-Install `bean-simulation[deme,cpu]` from PyPI with Python 3.12 on Linux
-with a CUDA 12.8 capable driver, or `bean-simulation[cpu]` for static CPU
-pours. In a consumer project use its locked dependencies instead. The
-commands below assume a synced project; with `uv tool install`, drop the
-`uv run --no-sync` prefix. NumPy alone supports checking, calibration, report comparison and replay.
-`doctor` detects availability, not numerical health. Use `[xpbd]` for fast
-GPU bulk screening (`--backend xpbd`, requiring `mu >= 0.225`) or `[newton]`
-for the additional MuJoCo coupon Python adapter. `--backend auto` always
-prefers DEME and never silently substitutes XPBD. Multiple `--seeds` on DEME
+Install `bean-simulation[deme]` from PyPI with Python 3.12 on Linux with a
+CUDA 12.8 capable driver (add `,newton` for `--backend xpbd` screening and the
+MuJoCo coupon adapter). In a consumer project use its locked dependencies
+instead. The commands below assume a synced project; with `uv tool install`,
+drop the `uv run --no-sync` prefix. NumPy alone supports checking, calibration,
+report comparison, replay and OpenUSD export.
+`doctor` detects availability, not numerical health. Use `[newton]` for fast
+GPU bulk screening (`--backend xpbd`, requiring `mu >= 0.225`), `bean_simulation.xpbd`
+and the MuJoCo coupon adapter (`bean_simulation.newton`). `--backend auto` always
+selects DEME and never silently substitutes XPBD. Multiple `--seeds` on DEME
 batch spatially on one GPU while writing separate per-seed folders.
 
 If supplied, give both variants the same `--lot beans.csv` (one bean per

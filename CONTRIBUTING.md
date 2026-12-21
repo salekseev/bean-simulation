@@ -4,10 +4,11 @@
 ## Set up
 
 Use [uv](https://docs.astral.sh/uv/) from the repository root. Add
-`--extra deme` on Linux with an NVIDIA driver for CUDA 12.8.
+`--extra deme` (and optionally `--extra newton`) on Linux with an NVIDIA
+driver for CUDA 12.8.
 
 ```sh
-uv sync --python 3.12 --extra cpu
+uv sync --python 3.12
 uv run --no-sync python -m unittest discover -s tests -v
 ```
 
@@ -20,12 +21,11 @@ imports from the working directory:
 uv build
 uvx twine check --strict dist/*.whl dist/*.tar.gz
 uv run --isolated --no-project --python 3.12 --with dist/*.whl python -m unittest discover -s tests -v
-uv run --python 3.12 --extra cpu python -m unittest discover -s tests -v
 uv run --no-sync python .github/test_release.py
 ```
 
-The PyBullet tests skip in the base install. For dynamics changes, also run
-the README examples on CUDA with `[deme]` and report scene and trace hashes,
+For dynamics changes, also run the README examples on CUDA with `[deme]`
+(and `[newton]` for XPBD/MuJoCo) and report scene and trace hashes,
 parameters and versions.
 
 ## Rules

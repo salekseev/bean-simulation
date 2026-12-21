@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
-import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 from test_scene import fixture
+from test_study import mock_deme_solver
 
 from bean_simulation.flow import discharge, settling_gain_mm
 from bean_simulation.measurements import calibrate, sample_lot
@@ -65,19 +65,19 @@ class Measurements(unittest.TestCase):
         p = np.array([[0, 0, 0], [0, 0, 10]], float)
         self.assertAlmostEqual(settling_gain_mm(7.5, p, p, .001, [.1, .3]), 0)
 
-    @unittest.skipUnless(importlib.util.find_spec("pybullet"), "install [cpu]")
     def test_study_records_samples_and_rejects_unmatched_calibration(self):
         path = self.root / "scene.npz"
         fixture().save(path)
-        args = Study(count=2, backend="cpu", drive_ms=120, hold_ms=10)
-        result = run(path, args, self.root / "a", lot=self.lot, calibration=self.bench)
-        self.assertEqual(result["parameters"]["wall_restitution"], .5)
-        self.assertEqual(result["sensors"]["release"]["exited"], 2)
-        self.assertAlmostEqual(result["sensors"]["release"]["delivered_g"],
-                               sum(b["mass_g"] for b in result["lot"]["beans"]))
-        with self.assertRaisesRegex(ValueError, "calibration"):
-            compare(result, {**result, "calibration": None})
-        with self.assertRaisesRegex(ValueError, "lot"):
-            compare(result, {**result, "lot": None})
-        with self.assertRaisesRegex(ValueError, "override"):
-            run(path, Study(mu=.4), self.root / "b", calibration=self.bench)
+        args = Study(count=2, backend="deme", drive_ms=120, hold_ms=10)
+        with mock_deme_solver():
+            result = run(path, args, self.root / "a", lot=self.lot, calibration=self.bench)
+            self.assertEqual(result["parameters"]["wall_restitution"], .5)
+            self.assertEqual(result["sensors"]["release"]["exited"], 2)
+            self.assertAlmostEqual(result["sensors"]["release"]["delivered_g"],
+                                   sum(b["mass_g"] for b in result["lot"]["beans"]))
+            with self.assertRaisesRegex(ValueError, "calibration"):
+                compare(result, {**result, "calibration": None})
+            with self.assertRaisesRegex(ValueError, "lot"):
+                compare(result, {**result, "lot": None})
+            with self.assertRaisesRegex(ValueError, "override"):
+                run(path, Study(mu=.4), self.root / "b", calibration=self.bench)

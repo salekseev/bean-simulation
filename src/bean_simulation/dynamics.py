@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from .engine import BEAN_MU, MM, RESTITUTION, _template, grain_inertia, load_grain, materials
+from .engine import MM, _template, grain_inertia, load_grain, materials
 
 
 def _configure_deme_cache():
@@ -76,52 +76,6 @@ def _check_wall_motion(name, track, drive, origin_mm, t, start, stop):
         err = float(np.max(np.abs(actual_mm - expected_mm)))
         if err > 0.05:
             raise RuntimeError(f"{name}: prescribed translation missed by {err:.3f} mm at {t:.3f} s")
-
-
-def cpu(scene, study, xyz, q, beans):
-    import pybullet as pb
-
-    client = pb.connect(pb.DIRECT)
-    if client < 0:
-        raise RuntimeError("cannot open PyBullet DIRECT")
-    ctx = dict(physicsClientId=client)
-    try:
-        # mm, g, s. Bullet multiplies the per-body friction and restitution.
-        pb.setGravity(0, 0, -9810, **ctx)
-        pb.setPhysicsEngineParameter(fixedTimeStep=study.dt, numSolverIterations=30, **ctx)
-        for v, f, pivot in scene.walls.values():
-            shape = pb.createCollisionShape(pb.GEOM_MESH, vertices=(v + pivot).tolist(),
-                                            indices=f.ravel().tolist(),
-                                            flags=pb.GEOM_FORCE_CONCAVE_TRIMESH, **ctx)
-            if shape < 0:
-                raise RuntimeError("failed to create wall")
-            wall = pb.createMultiBody(0, shape, **ctx)
-            pb.changeDynamics(wall, -1, lateralFriction=study.mu / sqrt(BEAN_MU),
-                              restitution=study.wall_restitution / sqrt(RESTITUTION), **ctx)
-        shapes = {}
-        ids = []
-        for p, rot, bean in zip(xyz, q, beans, strict=True):
-            if bean not in shapes:
-                offsets, radius = bean.geometry()
-                shapes[bean] = pb.createCollisionShapeArray(
-                    [pb.GEOM_SPHERE] * len(offsets), radii=[radius] * len(offsets),
-                    collisionFramePositions=offsets.tolist(), **ctx)
-                if shapes[bean] < 0:
-                    raise RuntimeError("failed to create bean")
-            # Reduced coordinates clamp the base speed to 100 world units/s,
-            # which in this mm world corrupts even the first 40 ms of a drop.
-            body = pb.createMultiBody(bean.mass_g, shapes[bean], basePosition=p.tolist(),
-                                      baseOrientation=rot.tolist(), useMaximalCoordinates=True, **ctx)
-            pb.changeDynamics(body, -1, lateralFriction=sqrt(BEAN_MU), restitution=sqrt(RESTITUTION),
-                              rollingFriction=.05, linearDamping=0., **ctx)
-            ids.append(body)
-        substeps = round(.001 / study.dt)
-        for _ in range(study.duration_ms):
-            for _ in range(substeps):
-                pb.stepSimulation(**ctx)
-            yield np.array([pb.getBasePositionAndOrientation(i, **ctx)[0] for i in ids])
-    finally:
-        pb.disconnect(client)
 
 
 def prescribe(s, family, motion, start, stop, origin=(0., 0., 0.)):
