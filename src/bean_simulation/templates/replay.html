@@ -1,0 +1,240 @@
+<!-- SPDX-FileCopyrightText: 2026 Stas Alekseev -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bean Simulation | replay</title>
+<style>
+  body { margin: 3vw auto; max-width: 960px; background: #171d20; color: #f7ecd9; font: 16px/1.4 system-ui, sans-serif; }
+  h2 { margin: 0 0 .6em; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; }
+  canvas { background: #202a30; width: 100%; margin: 1em 0; border-radius: 4px; display: block; }
+  input[type=range] { flex: 1 1 260px; }
+  button, input, select { accent-color: #ffbc6c; padding: .4em .6em; background: #202a30; color: #f7ecd9; border: 1px solid #3a4a54; border-radius: 4px; }
+  button:hover { background: #2b3840; cursor: pointer; }
+  output { color: #ffbc6c; min-width: 11em; }
+  #events { min-height: 1.4em; color: #70dbac; }
+  .note { color: #c7bba8; font-size: .92em; }
+</style>
+</head>
+<body>
+<h2>Bean Simulation &middot; <span id="solver"></span></h2>
+<div class="controls">
+  <button id="play" type="button">Play / pause</button>
+  <input type="range" id="time" min="0" value="0">
+  <output id="phase"></output>
+  <label>Speed
+    <select id="speed">
+      <option value="0.25">0.25&times;</option>
+      <option value="0.5">0.5&times;</option>
+      <option value="1" selected>1&times;</option>
+      <option value="2">2&times;</option>
+    </select>
+  </label>
+  <label>Bean ID <input type="number" min="0" value="0" id="bean" style="width: 4.5em"></label>
+</div>
+<canvas id="plot" width="960" height="500"></canvas>
+<div id="events"></div>
+<p class="note">Side projections (mm). White: collision mesh at commanded pose. Green: sensor disks.
+Orange: selected centroid path. Projected overlaps are not evidence of contact.
+Keys: Space play/pause, Left/Right step.</p>
+<script>
+const { walls, positions, report, sensors } = /*DATA*/;
+const $ = id => document.getElementById(id);
+const canvas = $('plot');
+const ctx = canvas.getContext('2d');
+const timeInput = $('time');
+const beanInput = $('bean');
+const speedInput = $('speed');
+const params = report.parameters;
+
+timeInput.max = positions.length - 1;
+beanInput.max = Math.max(0, params.count - 1);
+$('solver').textContent =
+  report.backend + ' ' + report.solver_version + (report.settling_suspect ? ' \u00b7 suspect settling' : '');
+
+// Compute shared world bounding box across walls, initial beans and sensors.
+const lo = [Infinity, Infinity, Infinity];
+const hi = [-Infinity, -Infinity, -Infinity];
+function include(pt) {
+  for (let i = 0; i < 3; i++) {
+    if (pt[i] < lo[i]) lo[i] = pt[i];
+    if (pt[i] > hi[i]) hi[i] = pt[i];
+  }
+}
+for (const [vs, , pivot] of Object.values(walls)) {
+  for (const v of vs) include([v[0] + pivot[0], v[1] + pivot[1], v[2] + pivot[2]]);
+}
+positions[0].forEach(include);
+Object.values(sensors).forEach(([c]) => include(c));
+
+// Deduplicate triangle edges per wall so interior edges are stroked once instead of twice.
+function uniqueEdges(faces) {
+  const seen = new Set();
+  const edges = [];
+  for (const [i, j, k] of faces) {
+    for (const [a, b] of [[i, j], [j, k], [k, i]]) {
+      const u = a < b ? a : b;
+      const v = a < b ? b : a;
+      const key = u * 1000003 + v;
+      if (!seen.has(key)) {
+        seen.add(key);
+        edges.push([u, v]);
+      }
+    }
+  }
+  return edges;
+}
+
+const views = [0, 1].map(axis => {
+  const scale = 420 / Math.max(hi[axis] - lo[axis], hi[2] - lo[2], 1);
+  const cx = (hi[axis] + lo[axis]) / 2;
+  const cz = (hi[2] + lo[2]) / 2;
+  return {
+    axis,
+    scale,
+    label: axis ? 'Y / Z' : 'X / Z',
+    project: v => [240 + (v[axis] - cx) * scale, 250 - (v[2] - cz) * scale],
+  };
+});
+
+const staticWalls = [];
+const movingWalls = [];
+for (const [name, [vs, fs, pivot]] of Object.entries(walls)) {
+  const item = { name, vs, edges: uniqueEdges(fs), pivot, drive: params.motion[name] || null };
+  if (item.drive) movingWalls.push(item);
+  else staticWalls.push(item);
+}
+
+// Pre-render static walls, sensor disks and view labels once onto an offscreen canvas.
+const bg = document.createElement('canvas');
+bg.width = canvas.width;
+bg.height = canvas.height;
+const bgCtx = bg.getContext('2d');
+for (const view of views) {
+  bgCtx.save();
+  bgCtx.translate(view.axis * 480, 0);
+  bgCtx.beginPath();
+  bgCtx.rect(0, 0, 480, 500);
+  bgCtx.clip();
+  bgCtx.fillStyle = '#eadcc6';
+  bgCtx.fillText(view.label, 20, 20);
+  bgCtx.strokeStyle = '#c0d6da70';
+  for (const { vs, edges, pivot } of staticWalls) {
+    const pts = vs.map(([x, y, z]) => view.project([x + pivot[0], y + pivot[1], z + pivot[2]]));
+    bgCtx.beginPath();
+    for (const [u, v] of edges) {
+      bgCtx.moveTo(pts[u][0], pts[u][1]);
+      bgCtx.lineTo(pts[v][0], pts[v][1]);
+    }
+    bgCtx.stroke();
+  }
+  bgCtx.strokeStyle = '#70dbac';
+  for (const [center, r] of Object.values(sensors)) {
+    const [x, y] = view.project(center);
+    bgCtx.beginPath();
+    bgCtx.moveTo(x - r * view.scale, y);
+    bgCtx.lineTo(x + r * view.scale, y);
+    bgCtx.stroke();
+  }
+  bgCtx.restore();
+}
+
+function draw() {
+  const ms = +timeInput.value;
+  const id = Math.max(0, Math.min(params.count - 1, +beanInput.value || 0));
+  const elapsed = Math.max(0, Math.min(ms - params.settle_ms, params.drive_ms)) / 1000;
+  const phase = ms <= params.settle_ms ? 'settle'
+    : ms <= params.settle_ms + params.drive_ms ? 'drive' : 'hold';
+  $('phase').textContent = ms + ' ms \u00b7 ' + phase;
+  $('events').textContent = Object.entries(report.sensors).map(([name, s]) => {
+    const idx = s.arrival_ids.indexOf(id);
+    return name + ': ' + (idx < 0 ? 'no crossing' : Math.round(s.arrival_s[idx] * 1000) + ' ms');
+  }).join(' \u00b7 ');
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bg, 0, 0);
+
+  for (const view of views) {
+    ctx.save();
+    ctx.translate(view.axis * 480, 0);
+    ctx.beginPath();
+    ctx.rect(0, 0, 480, 500);
+    ctx.clip();
+
+    if (movingWalls.length) {
+      ctx.strokeStyle = '#e5f2f5b0';
+      for (const { vs, edges, pivot, drive } of movingWalls) {
+        const angle = (drive.rpm || 0) * Math.PI * elapsed / 30;
+        const c = Math.cos(angle);
+        const s = Math.sin(angle);
+        const amp = drive.amplitude_mm || [0, 0, 0];
+        const factor = drive.hz ? 1 - Math.cos(2 * Math.PI * drive.hz * elapsed) : 0;
+        const sx = pivot[0] + amp[0] * factor;
+        const sy = pivot[1] + amp[1] * factor;
+        const sz = pivot[2] + amp[2] * factor;
+        const pts = vs.map(([x, y, z]) => view.project([x + sx, y * c - z * s + sy, y * s + z * c + sz]));
+        ctx.beginPath();
+        for (const [u, v] of edges) {
+          ctx.moveTo(pts[u][0], pts[u][1]);
+          ctx.lineTo(pts[v][0], pts[v][1]);
+        }
+        ctx.stroke();
+      }
+    }
+
+    if (positions[0][id]) {
+      ctx.strokeStyle = '#ffbc6c';
+      ctx.beginPath();
+      for (let j = 0; j <= ms; j++) {
+        const [px, py] = view.project(positions[j][id]);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    const frame = positions[ms];
+    for (let i = 0; i < frame.length; i++) {
+      const [px, py] = view.project(frame[i]);
+      ctx.fillStyle = i === id ? '#ffbc6c' : '#b07c54';
+      ctx.beginPath();
+      ctx.arc(px, py, i === id ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+let timer = null;
+function startTimer() {
+  if (timer) clearInterval(timer);
+  const stepMs = Math.max(1, Math.round(25 / parseFloat(speedInput.value)));
+  timer = setInterval(() => {
+    timeInput.value = (+timeInput.value + 1) % positions.length;
+    draw();
+  }, stepMs);
+}
+function togglePlay() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  } else {
+    startTimer();
+  }
+}
+
+$('play').onclick = togglePlay;
+speedInput.onchange = () => { if (timer) startTimer(); };
+timeInput.oninput = beanInput.oninput = draw;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.code === 'ArrowRight') { timeInput.value = Math.min(positions.length - 1, +timeInput.value + 1); draw(); }
+  else if (e.code === 'ArrowLeft') { timeInput.value = Math.max(0, +timeInput.value - 1); draw(); }
+});
+draw();
+</script>
+</body>
+</html>
