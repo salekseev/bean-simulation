@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/salekseev/bean-simulation/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* **detection:** add scene geometry checks, multi-bean bridges, settling anomalies, and in-flight attribution ([ab4aa8f](https://github.com/salekseev/bean-simulation/commit/ab4aa8ff3f356f0fa8824b03abd55285b13a15a915e03f1c608882cd9af8b349))
+* optimize DEME/XPBD solvers, expand detection, extract replay template, and add OpenUSD export ([383cfbc](https://github.com/salekseev/bean-simulation/commit/383cfbc8d8070f902b1825fa72127e8c28c312fd40868aa5f521db7a972729a7))
+* **solvers:** optimize DEME with multi-seed batching, fix pivot motion, and add XPBD CLI backend ([3141524](https://github.com/salekseev/bean-simulation/commit/314152419ddb509797c5fe920272be8a9fb049bd3530d2225facd9e438ecb395))
+* **viz:** extract packaged replay HTML template and add OpenUSD (.usda) export ([62a85b5](https://github.com/salekseev/bean-simulation/commit/62a85b534413314b025f528726475f9cf2f0b3267f324a3e13a5160c4a05d764))
+
+
+### Documentation
+
+* document XPBD CLI backend, DEME batching, OpenUSD export, and detection helpers ([8ad431c](https://github.com/salekseev/bean-simulation/commit/8ad431c3169ebfc1f02893e8e974d42a7902b1071481516a6e6b69ad1865bc53))
+
 ## [0.2.0](https://github.com/salekseev/bean-simulation/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
