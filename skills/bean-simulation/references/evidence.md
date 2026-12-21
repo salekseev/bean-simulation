@@ -6,10 +6,16 @@
   deliberately open control before investigating a bridge.
 - A crossing sampled exactly at stop belongs to drive. If release was at
   or before stop but arrival was later, that bean was already in flight.
-  Without both boundaries, do not call a late arrival a leak.
+  Use `bean_simulation.flow.in_flight` across release and delivery arrays
+  to separate in-flight arrivals from true post-stop leaks and flag missed
+  upstream crossings.
+- For large pours, check `bean_simulation.flow.settling_anomalies` in addition
+  to `settling_gain_mm`; a single exploding grain can be diluted in the
+  population mean.
 - Generic pours use rigid clumps and prescribed motion. Use an instrumented
-  adapter with `bean_simulation.contacts.opposed` and `pinch_events` to investigate
-  opposing loads on the same grain alongside measured travel. Verify with
+  adapter with `bean_simulation.contacts.opposed`, multi-bean `bridges` and
+  `pinch_events` (with optional `max_gap_s` for brief contact chatter) to
+  investigate opposing loads on grains alongside measured travel. Verify with
   a compressed positive control and a loose negative control. A held
   obstruction does not establish a loose jam.
 - For shape studies, build DEME mesh grains in the adapter from

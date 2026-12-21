@@ -6,9 +6,11 @@ with a CUDA 12.8 capable driver, or `bean-simulation[cpu]` for static CPU
 pours. In a consumer project use its locked dependencies instead. The
 commands below assume a synced project; with `uv tool install`, drop the
 `uv run --no-sync` prefix. NumPy alone supports checking, calibration, report comparison and replay.
-`doctor` detects availability, not numerical health. Use `[xpbd]` for the
-lean Python screening adapter or `[newton]` for the additional MuJoCo
-coupon adapter. Neither is a generic CLI backend.
+`doctor` detects availability, not numerical health. Use `[xpbd]` for fast
+GPU bulk screening (`--backend xpbd`, requiring `mu >= 0.225`) or `[newton]`
+for the additional MuJoCo coupon Python adapter. `--backend auto` always
+prefers DEME and never silently substitutes XPBD. Multiple `--seeds` on DEME
+batch spatially on one GPU while writing separate per-seed folders.
 
 If supplied, give both variants the same `--lot beans.csv` (one bean per
 `length_mm,width_mm,thickness_mm,mass_g` row) and `--calibration wall.csv`
@@ -29,7 +31,13 @@ uv run --no-sync bean-simulation run base.npz --study study.json --backend deme 
 uv run --no-sync bean-simulation run next.npz --study study.json --backend deme --seeds 8 9 --out runs/next
 uv run --no-sync bean-simulation compare runs/base/8 runs/next/8
 uv run --no-sync bean-simulation replay runs/next/8
+uv run --no-sync bean-simulation usd runs/next/8 --stride 5
 ```
+
+`usd` writes a Z-up, millimetre-scale OpenUSD (`.usda`) stage with
+`PointInstancer` beans and time-sampled walls for 3D section planes, X-ray
+inspection and picking in Omniverse Realtime Viewer (`ovrtx`), `usdview` or
+Blender, without adding USD runtime dependencies.
 
 Read `result.json` rather than parsing solver logs. Compare each seed
 separately; keep the starting poses, sensors, solver and all non-design
