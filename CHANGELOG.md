@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/salekseev/bean-simulation/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* removed [cpu] and [xpbd] extras, dynamics.cpu(), --backend cpu, and cpu/moving args from study.select_backend(). Install bean-simulation[deme] for DEME (default) or bean-simulation[newton] for --backend xpbd and bean_simulation.newton.
+
+### Documentation
+
+* **skill:** expand bean-simulation skill with visual feedback loop and guardrails ([9757969](https://github.com/salekseev/bean-simulation/commit/975796989331f7da65d0c2e97714ab333f7824f78a51b919500e5aaf25be03e1))
+
+
+### Code Refactoring
+
+* drop [cpu] PyBullet backend and fold [xpbd] extra into [newton] ([a51438a](https://github.com/salekseev/bean-simulation/commit/a51438a6db1b166d1548027bcf0a13ade3bef2db4da5f08d40f1e0ec2881e8f5))
+
 ## [0.3.0](https://github.com/salekseev/bean-simulation/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 
