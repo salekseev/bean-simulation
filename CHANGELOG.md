@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/salekseev/bean-simulation/compare/v0.4.0...v0.4.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **xpbd:** recentre pours, fix moving-wall friction, and expose contact matching ([#16](https://github.com/salekseev/bean-simulation/issues/16)) ([a52ac45](https://github.com/salekseev/bean-simulation/commit/a52ac45393457ea80d7fd0528d9fca05c8c6188a331ee450546d07da42149198)), closes [#15](https://github.com/salekseev/bean-simulation/issues/15) [#14](https://github.com/salekseev/bean-simulation/issues/14)
+
 ## [0.4.0](https://github.com/salekseev/bean-simulation/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 
