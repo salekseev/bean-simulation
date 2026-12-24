@@ -98,10 +98,10 @@ def prescribe(s, family, motion, start, stop, origin=(0., 0., 0.)):
         s.SetFamilyPrescribedAngVel(family, "0", "0", "0")
 
 
-def xpbd(scene, study, xyz, q, beans):
+def xpbd(scene, study, xyz, q, beans, **kwargs):
     from . import xpbd as xpbd_solver
 
-    yield from xpbd_solver.pour(scene, study, xyz, q, beans)
+    yield from xpbd_solver.pour(scene, study, xyz, q, beans, **kwargs)
 
 
 def _deme_batch_chunk(scene, study, runs):

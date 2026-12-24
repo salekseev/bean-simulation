@@ -76,6 +76,9 @@ Each command prints JSON and exits 1 on a failed check, 2 on an error.
 
 `--backend auto` selects DEME on CUDA. Use `--backend xpbd` deliberately
 for fast GPU bulk screening (requires `[newton]` and wall friction `mu >= 0.225`).
+XPBD screening runs inelastic contacts (`wall_restitution` applies when confirming
+on DEME) and resting beans can creep slowly after motion stops, so confirm
+`post_stop_exits`, `retained` and bounce-sensitive behavior on `--backend deme`.
 Passing multiple `--seeds` on DEME automatically batches them spatially on one
 GPU while writing identical per-seed run folders. The result records the solver,
 and a failure never retries on another one.

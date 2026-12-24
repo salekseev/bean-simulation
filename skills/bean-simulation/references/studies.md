@@ -9,7 +9,11 @@ drop the `uv run --no-sync` prefix. NumPy alone supports checking, calibration,
 report comparison, replay and OpenUSD export.
 `doctor` detects availability, not numerical health. Use `[newton]` for fast
 GPU bulk screening (`--backend xpbd`, requiring `mu >= 0.225`), `bean_simulation.xpbd`
-and the MuJoCo coupon adapter (`bean_simulation.newton`). `--backend auto` always
+and the MuJoCo coupon adapter (`bean_simulation.newton`). XPBD pours run
+inelastic contacts (`wall_restitution` is preserved in `result.json` for DEME
+confirmation) and resting beans can creep slowly after motion stops, so always
+confirm finalists, `post_stop_exits`, `retained` and bounce-sensitive outcomes
+on `--backend deme`. `--backend auto` always
 selects DEME and never silently substitutes XPBD. Multiple `--seeds` on DEME
 batch spatially on one GPU while writing separate per-seed folders.
 

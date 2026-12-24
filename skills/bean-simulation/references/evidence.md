@@ -21,8 +21,14 @@
 - For shape studies, build DEME mesh grains in the adapter from
   `bean_simulation.mesh.pour_mesh`. Compare grooved and ellipsoid before
   clumps; keep spans, mass, initial poses and resolution matched. Check
-  grain-to-grain loads. XPBD is for
-  screening; neither its torque estimates nor a projected overlap prove a pinch.
+  grain-to-grain loads. XPBD is for screening: neither its torque estimates
+  nor a projected overlap prove a pinch; pours run inelastic
+  (`enable_restitution=False`, so `wall_restitution` and bounce-sensitive
+  effects require DEME); and beans at rest can creep slowly in XPBD (not
+  caught by `settling_suspect`), allowing blocked arches to break loose
+  seconds after stop so `post_stop_exits` and `retained` need DEME
+  confirmation (`xpbd.samples()` / `xpbd.pour()` expose Newton's experimental
+  `contact_matching="sticky"` for resting-contact studies).
 - Measure mass, sliding and rolling separately. Prescribed motion cannot
   predict motor response, vibration transmission or coast-down. Nominal
   delivered grams cannot establish weighing accuracy or fracture.

@@ -8,7 +8,18 @@ import numpy as np
 import warp as wp
 
 
-from .engine import BEAN_MU, MM, RESTITUTION, ROLLING, grain_inertia, xpbd_wall_mu
+from .engine import (
+    BEAN_MU,
+    MM,
+    RESTITUTION,
+    ROLLING,
+    _validate_xpbd_contact_matching,
+    _xpbd_moving_wall_gap,
+    _xpbd_origin,
+    _xpbd_wall_frame,
+    grain_inertia,
+    xpbd_wall_mu,
+)
 
 
 @wp.kernel
@@ -74,16 +85,27 @@ def _pipeline_overflow_inputs(pipeline, contacts, peak, device):
 
 
 def samples(model, *, dt, duration, iterations, before, after,
-            rigid_contact_max=16384, max_triangle_pairs=262144, shape_pairs_max=131072):
-    """Run the caller's CUDA controls around each step. Yield SI transforms and peak contacts every ms."""
+            rigid_contact_max=16384, max_triangle_pairs=262144, shape_pairs_max=131072,
+            enable_restitution=False, contact_matching="disabled",
+            contact_matching_pos_threshold=5e-4):
+    """Run the caller's CUDA controls around each step. Yield SI transforms and peak contacts every ms.
+
+    Build caller-owned models near the origin to avoid FP32 resting creep. Set
+    ``contact_matching="sticky"`` to persist contact witnesses across steps (experimental in Newton 1.9).
+    """
+    _validate_xpbd_contact_matching(contact_matching, contact_matching_pos_threshold)
     steps = _substeps(dt)
-    pipeline = newton.CollisionPipeline(model, broad_phase="sap", rigid_contact_max=rigid_contact_max,
-                                        soft_contact_max=0, max_triangle_pairs=max_triangle_pairs,
-                                        shape_pairs_max=shape_pairs_max, verify_buffers=False)
+    pipeline = newton.CollisionPipeline(
+        model, broad_phase="sap", rigid_contact_max=rigid_contact_max,
+        soft_contact_max=0, max_triangle_pairs=max_triangle_pairs,
+        shape_pairs_max=shape_pairs_max, verify_buffers=False,
+        contact_matching=contact_matching,
+        contact_matching_pos_threshold=float(contact_matching_pos_threshold),
+    )
     contacts = pipeline.contacts()
     peak = wp.zeros(2, dtype=wp.int32, device=model.device)
     overflow_inputs = _pipeline_overflow_inputs(pipeline, contacts, peak, model.device)
-    solver = newton.solvers.SolverXPBD(model, iterations=iterations, enable_restitution=True)
+    solver = newton.solvers.SolverXPBD(model, iterations=iterations, enable_restitution=bool(enable_restitution))
     state, other = model.state(), model.state()
     control = model.control()
 
@@ -148,18 +170,29 @@ def _advance_step(step: wp.array[int]):
     step[0] += 1
 
 
-def pour(scene, study, xyz, q, beans, *, iterations=4):
-    """Run a study pour on Newton CUDA XPBD, yielding (N, 3) bean centroids in mm every ms."""
+def pour(scene, study, xyz, q, beans, *, iterations=4,
+         enable_restitution=False, contact_matching="disabled",
+         contact_matching_pos_threshold=5e-4):
+    """Run a study pour on Newton CUDA XPBD, yielding (N, 3) bean centroids in mm every ms.
+
+    Recentres walls and initial bean poses on the initial bean midpoint so FP32 solver coordinates
+    stay near zero. Uses inelastic contacts (``enable_restitution=False``) and a speed-sized contact
+    gap on moving walls only so receding kinematic walls neither drop contacts nor corrupt Coulomb
+    friction through Newton 1.9's post-friction restitution pass.
+    """
+    _validate_xpbd_contact_matching(contact_matching, contact_matching_pos_threshold)
     wall_mu = xpbd_wall_mu(study.mu)
+    centre = _xpbd_origin(xyz)
     wp.config.log_level = wp.LOG_WARNING
     builder = newton.ModelBuilder(gravity=(0.0, 0.0, -9.81))
 
     mean_radius = float(np.mean([b.thickness_mm / 2.0 for b in beans]))
-    wall_cfg = newton.ModelBuilder.ShapeConfig(
-        density=0.0, mu=wall_mu, margin=0.0, gap=0.0, collision_filter_parent=False,
+    wall_cfg_kwargs = dict(
+        density=0.0, mu=wall_mu, margin=0.0, collision_filter_parent=False,
         friction_mode=newton.ShapeFrictionMode.SLIDING_ROLLING,
         mu_rolling=ROLLING * mean_radius * MM, mu_torsional=0.0, restitution=study.wall_restitution,
     )
+    static_wall_cfg = newton.ModelBuilder.ShapeConfig(gap=0.0, **wall_cfg_kwargs)
 
     # Place kinematic moving walls first so bean body indices start cleanly at n_moving.
     moving_specs = []
@@ -167,20 +200,25 @@ def pour(scene, study, xyz, q, beans, *, iterations=4):
     ordered_walls = sorted(scene.walls.items(), key=lambda item: 0 if study.motion.get(item[0]) else 1)
     for name, (v, f, pivot) in ordered_walls:
         drive = study.motion.get(name, {})
-        mount = wp.transform(wp.vec3(*(pivot * MM)), wp.quat_identity())
+        v_local, pivot_local = _xpbd_wall_frame(v, pivot, drive, centre)
+        mount = wp.transform(wp.vec3(*(pivot_local * MM)), wp.quat_identity())
         if drive:
             body = builder.add_body(xform=mount, is_kinematic=True)
             moving_specs.append((
-                pivot * MM,
+                pivot_local * MM,
                 np.asarray(drive.get("amplitude_mm", (0.0, 0.0, 0.0)), dtype=float) * MM,
                 2.0 * math.pi * float(drive.get("hz", 0.0)),
                 float(drive.get("rpm", 0.0)) * math.pi / 30.0,
             ))
             shape_xform = wp.transform_identity()
+            wall_cfg = newton.ModelBuilder.ShapeConfig(
+                gap=_xpbd_moving_wall_gap(v_local, drive, study.dt), **wall_cfg_kwargs,
+            )
         else:
             body = -1
             shape_xform = mount
-        mesh = newton.Mesh(np.asarray(v * MM, dtype="f"), f.astype("i").ravel(), compute_inertia=False)
+            wall_cfg = static_wall_cfg
+        mesh = newton.Mesh(np.asarray(v_local * MM, dtype="f"), f.astype("i").ravel(), compute_inertia=False)
         shape = builder.add_shape_mesh(body, xform=shape_xform, mesh=mesh, cfg=wall_cfg)
         for other in hardware_shapes:
             builder.add_shape_collision_filter_pair(other, shape)
@@ -201,7 +239,7 @@ def pour(scene, study, xyz, q, beans, *, iterations=4):
             cached = (cfg, inertia, shifts, float(radius * MM), float(bean.mass_g * 0.001))
             clump_cache[bean] = cached
         cfg, inertia, shifts, r_m, mass_kg = cached
-        pose = wp.transform(wp.vec3(*(pos * MM)), wp.quat(*rot))
+        pose = wp.transform(wp.vec3(*((pos - centre) * MM)), wp.quat(*rot))
         body = builder.add_body(xform=pose, mass=mass_kg, inertia=inertia, lock_inertia=True)
         for shift in shifts:
             builder.add_shape_sphere(body, xform=shift, radius=r_m, cfg=cfg)
@@ -235,6 +273,9 @@ def pour(scene, study, xyz, q, beans, *, iterations=4):
         model, dt=study.dt, duration=study.duration_ms / 1000.0,
         iterations=iterations, before=before, after=after,
         rigid_contact_max=contact_cap,
+        enable_restitution=enable_restitution,
+        contact_matching=contact_matching,
+        contact_matching_pos_threshold=contact_matching_pos_threshold,
     )
     for pose, _ in stream:
-        yield np.asarray(pose[n_moving:, :3], dtype=float) / MM
+        yield np.asarray(pose[n_moving:, :3], dtype=float) / MM + centre
