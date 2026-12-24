@@ -15,6 +15,79 @@ class Core(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "friction"):
             xpbd_wall_mu(.1)
 
+    def test_xpbd_origin_and_wall_recentering(self):
+        from bean_simulation.engine import _xpbd_origin, _xpbd_wall_frame
+
+        beans_0 = np.array([[-30., -20., 6.], [30., 20., 14.]])
+        offset = np.array([1000., -400., 250.])
+        centre_0 = _xpbd_origin(beans_0)
+        centre_shifted = _xpbd_origin(beans_0 + offset)
+        np.testing.assert_allclose(centre_0, [0., 0., 10.])
+        np.testing.assert_allclose(centre_shifted, centre_0 + offset)
+        np.testing.assert_allclose((beans_0 + offset) - centre_shifted, beans_0 - centre_0)
+
+        # Static wall authored at pivot=(0,0,0) with world-offset vertices still centres near zero.
+        box = np.array([[-100., -100., -5.], [100., 100., 0.]])
+        v_static, p_static = _xpbd_wall_frame(box + offset, np.zeros(3), {}, centre_shifted)
+        np.testing.assert_allclose(p_static, np.zeros(3))
+        np.testing.assert_allclose(v_static + p_static + centre_shifted, box + offset)
+        self.assertLess(float(np.max(np.abs(v_static))), 110.)
+        # Planted counterexample: uncentred static wall stays > 1000 mm from origin.
+        self.assertGreater(float(np.max(np.abs(box + offset))), 1000.)
+
+        # Translating wall extracts vertex midpoint so both local vertices and pivot sit near zero.
+        trans_drive = {"hz": 50, "amplitude_mm": [0.15, 0.0, 0.08]}
+        v_trans, p_trans = _xpbd_wall_frame(box + np.array([500., 0., 0.]), offset - np.array([500., 0., 0.]),
+                                            trans_drive, centre_shifted)
+        np.testing.assert_allclose(v_trans + p_trans + centre_shifted, box + offset)
+        self.assertLess(float(np.max(np.abs(v_trans))), 110.)
+        self.assertLess(float(np.max(np.abs(p_trans))), 20.)
+
+        # Rotating wall keeps vertices relative to its X rotation pivot and shifts only the pivot.
+        rotor_v = np.array([[0., -20., -5.], [10., 20., 15.]])
+        rotor_pivot = offset + np.array([0., 0., 5.])
+        v_rot, p_rot = _xpbd_wall_frame(rotor_v, rotor_pivot, {"rpm": 30}, centre_shifted)
+        np.testing.assert_allclose(v_rot, rotor_v)
+        np.testing.assert_allclose(p_rot, rotor_pivot - centre_shifted)
+
+        for bad in (np.empty((0, 3)), np.array([[0., np.nan, 0.]]), np.array([1., 2., 3.])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                _xpbd_origin(bad)
+
+    def test_xpbd_moving_wall_gap_and_contact_matching_validation(self):
+        from bean_simulation.engine import (
+            XPBD_MIN_MOVING_WALL_GAP,
+            _validate_xpbd_contact_matching,
+            _xpbd_moving_wall_gap,
+        )
+
+        v = np.array([[0., -30., -10.], [10., 30., 10.]])
+        self.assertEqual(_xpbd_moving_wall_gap(v, {}, 25e-6), 0.0)
+        # Slow vibrating wall uses the 10 um floor.
+        self.assertAlmostEqual(
+            _xpbd_moving_wall_gap(v, {"hz": 50, "amplitude_mm": [0.15, 0.0, 0.08]}, 25e-6),
+            XPBD_MIN_MOVING_WALL_GAP,
+        )
+        # Fast vibrating wall scales as 2 * v_max * dt above the floor.
+        fast_hz = _xpbd_moving_wall_gap(v, {"hz": 100, "amplitude_mm": [0.0, 0.0, 1.0]}, 25e-6)
+        self.assertAlmostEqual(fast_hz, 2.0 * (2.0 * np.pi * 100.0 * 1e-3) * 25e-6)
+        self.assertGreater(fast_hz, XPBD_MIN_MOVING_WALL_GAP)
+        # Fast rotating wall scales with max YZ radius.
+        r_yz = np.hypot(30.0, 10.0) * 1e-3
+        fast_rpm = _xpbd_moving_wall_gap(v, {"rpm": 300}, 25e-6)
+        self.assertAlmostEqual(fast_rpm, 2.0 * (300.0 * np.pi / 30.0 * r_yz) * 25e-6)
+        self.assertGreater(fast_rpm, XPBD_MIN_MOVING_WALL_GAP)
+
+        with self.assertRaises(ValueError):
+            _xpbd_moving_wall_gap(v, {"rpm": 60}, 0.0)
+
+        for mode in ("disabled", "latest", "sticky"):
+            _validate_xpbd_contact_matching(mode, 5e-4)
+        _validate_xpbd_contact_matching("sticky", 0.0)
+        for bad_mode, bad_th in (("bogus", 5e-4), ("sticky", -1e-5), ("sticky", np.nan), ("sticky", True)):
+            with self.subTest(bad_mode=bad_mode, bad_th=bad_th), self.assertRaises(ValueError):
+                _validate_xpbd_contact_matching(bad_mode, bad_th)
+
     def test_nominal_bean_in_si(self):
         class Solver:
             def LoadClumpType(self, *args):

@@ -78,7 +78,7 @@ bean-simulation usd runs/cand/8 --stride 5
 | **CAD part or export script** | Re-run export, `inspect`, `check --strict --json`, snapshot CAD section (`cad model snapshot`), and inspect `usd scene.npz` for missing surfaces, offset pivots or capped outlets. |
 | **Study parameters, motion or timestep** | Run matched seed(s) against baseline; verify `settling_suspect` is `false`, inspect `flow.settling_anomalies` on large fills, and repeat questionable DEME runs at `dt = 12.5e-6` vs `25e-6`. |
 | **Measured lot or wall calibration CSV** | Run `calibrate wall.csv` first; confirm no explicit `mu`/`wall_restitution` override; validate on separate discharge trials, not the calibration trials. |
-| **Fast XPBD sweep (`--backend xpbd`)** | Confirm `mu >= 0.225`, repeat across seeds, and re-run finalists or suspected blockages on `--backend deme` before concluding. |
+| **Fast XPBD sweep (`--backend xpbd`)** | Confirm `mu >= 0.225`, repeat across seeds, and re-run finalists, suspected blockages, `retained`/`post_stop_exits` or bounce-sensitive cases on `--backend deme` before concluding (XPBD screening is inelastic and resting beans can creep after stop). |
 | **Pinch, bridge or shape investigation** | Pair a planted positive control (compressed grain / 2-bean arch) with a loose negative control; compare grooved vs ellipsoid meshes before clumps; inspect 3D `usd` force-chain overlay. |
 
 - `check` exits `1` on findings (`--strict` fails on warnings too) and `2` on
