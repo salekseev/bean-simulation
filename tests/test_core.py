@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Stas Alekseev
 # SPDX-License-Identifier: MPL-2.0
+import tempfile
+from pathlib import Path
 import unittest
 
 import numpy as np
 
 from bean_simulation import OFFSETS, RADIUS, arrivals, clump, population, sphere_centers
-from bean_simulation.engine import load_grain
+from bean_simulation.engine import _template, load_grain
 
 
 class Core(unittest.TestCase):
@@ -87,6 +89,66 @@ class Core(unittest.TestCase):
         for bad_mode, bad_th in (("bogus", 5e-4), ("sticky", -1e-5), ("sticky", np.nan), ("sticky", True)):
             with self.subTest(bad_mode=bad_mode, bad_th=bad_th), self.assertRaises(ValueError):
                 _validate_xpbd_contact_matching(bad_mode, bad_th)
+
+    def test_deme_template_orders_every_patch_into_leading_triangles(self):
+        class FakeMesh:
+            def __init__(self, path, patch_fn):
+                lines = Path(path).read_text().splitlines()
+                self.verts = [line for line in lines if line.startswith("v ")]
+                self.faces = [tuple(int(x) - 1 for x in line.split()[1:])
+                              for line in lines if line.startswith("f ")]
+                self._patch_fn = patch_fn
+                self.ids = None
+
+            def SplitIntoConvexPatches(self, _angle):
+                self.ids = list(self._patch_fn(self.faces))
+
+            def GetPatchIDs(self):
+                return list(self.ids)
+
+            def SetPatchIDs(self, ids):
+                self.ids = list(ids)
+
+        class FakeSolver:
+            def __init__(self, patch_fn):
+                self.patch_fn = patch_fn
+                self.loads = 0
+
+            def LoadMeshType(self, path, _material):
+                self.loads += 1
+                return FakeMesh(path, self.patch_fn)
+
+        # 12 distinct triangles across 6 patches (2 per patch, like a box).
+        verts = np.arange(36 * 3, dtype=float).reshape(36, 3)
+        faces = np.arange(36, dtype=int).reshape(12, 3)
+        orig_patch = {tuple(row.tolist()): i // 2 for i, row in enumerate(faces)}
+        # Planted counterexample: raw order only covers 3 of 6 patches in the first 6 triangles.
+        raw_ids = [orig_patch[tuple(row.tolist())] for row in faces]
+        self.assertLess(len(set(raw_ids[:6])), 6)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            solver = FakeSolver(lambda fs: [orig_patch[f] for f in fs])
+            mesh = _template(solver, "wall", Path(tmp) / "box.obj", verts, faces)
+            n_patches = len(set(mesh.ids))
+            self.assertEqual(n_patches, 6)
+            self.assertEqual(set(mesh.ids[:n_patches]), set(mesh.ids))
+            # Every triangle keeps its exact original patch ID and vertices stay in order.
+            self.assertEqual(len(mesh.faces), len(faces))
+            self.assertEqual(set(mesh.faces), set(orig_patch))
+            self.assertEqual(mesh.ids, [orig_patch[f] for f in mesh.faces])
+            self.assertEqual(len(mesh.verts), len(verts))
+            self.assertEqual(solver.loads, 2)
+
+            # Single-patch flat wall is already covered and avoids a redundant reload.
+            flat_solver = FakeSolver(lambda fs: [0] * len(fs))
+            flat = _template(flat_solver, "wall", Path(tmp) / "flat.obj", verts, faces[:2])
+            self.assertEqual(flat.ids, [0, 0])
+            self.assertEqual(flat_solver.loads, 1)
+
+            # Planted mismatch between GetPatchIDs length and face count raises RuntimeError.
+            bad_solver = FakeSolver(lambda _fs: [0])
+            with self.assertRaisesRegex(RuntimeError, "patch"):
+                _template(bad_solver, "wall", Path(tmp) / "bad.obj", verts, faces[:2])
 
     def test_nominal_bean_in_si(self):
         class Solver:

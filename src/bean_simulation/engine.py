@@ -87,13 +87,30 @@ def load_grain(s, bean, offsets, radius, mass_g):
     return s.LoadClumpType(mass, moi.tolist(), [float(radius * MM)] * len(offsets), (offsets * MM).tolist(), bean)
 
 
-def _template(solver, material, path, vertices, faces):
-    """Load pivot-relative mm vertices and zero-based faces. The caller constrains the axes."""
+def _write_obj(path, vertices, faces):
     with path.open("w") as f:
         np.savetxt(f, vertices * MM, fmt="v %.9f %.9f %.9f")
         np.savetxt(f, faces + 1, fmt="f %d %d %d")
+
+
+def _template(solver, material, path, vertices, faces):
+    """Load pivot-relative mm vertices and zero-based faces. The caller constrains the axes."""
+    v = np.asarray(vertices, dtype=float)
+    f = np.asarray(faces)
+    _write_obj(path, v, f)
     template = solver.LoadMeshType(str(path), material)
     template.SplitIntoConvexPatches(15.0)
+    ids = np.asarray(template.GetPatchIDs())
+    if len(ids) != len(f):
+        raise RuntimeError(f"DEME returned {len(ids)} patch IDs for {len(f)} triangles")
+    # DEME 3.2.0 only reads patch materials from the first GetNumPatches() triangles
+    # (APIPrivate.cpp:932); reorder faces so every patch appears in that prefix.
+    _, first = np.unique(ids, return_index=True)
+    if len(ids) and int(first.max()) >= len(first):
+        order = np.concatenate((first, np.setdiff1d(np.arange(len(ids)), first)))
+        _write_obj(path, v, f[order])
+        template = solver.LoadMeshType(str(path), material)
+        template.SetPatchIDs(ids[order].tolist())
     return template
 
 
