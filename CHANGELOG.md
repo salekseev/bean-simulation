@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/salekseev/bean-simulation/compare/v0.4.2...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* **dynamics:** add opt-in BEANSIM_GPU_SLOTS concurrency cap and GPU batching guidance ([#21](https://github.com/salekseev/bean-simulation/issues/21)) ([e228de1](https://github.com/salekseev/bean-simulation/commit/e228de16b058c2ca90895dea199a77c9cf601479069d3eff8927da02b0394259))
+
 ## [0.4.2](https://github.com/salekseev/bean-simulation/compare/v0.4.1...v0.4.2) (2026-12-25)
 
 
