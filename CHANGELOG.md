@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/salekseev/bean-simulation/compare/v0.4.1...v0.4.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deme:** ensure every mesh patch appears in leading triangles ([#19](https://github.com/salekseev/bean-simulation/issues/19)) ([3f51020](https://github.com/salekseev/bean-simulation/commit/3f510200ec4ef748febbcb3e4fefde69b9e9bb0cc9cfb4ac9f54122a1bcd5d4e)), closes [#18](https://github.com/salekseev/bean-simulation/issues/18)
+
 ## [0.4.1](https://github.com/salekseev/bean-simulation/compare/v0.4.0...v0.4.1) (2026-12-24)
 
 
