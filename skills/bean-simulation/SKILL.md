@@ -86,6 +86,10 @@ bean-simulation usd runs/cand/8 --stride 5
   flow performance.
 - Never use static walls to represent a moving mechanism, never tweak friction
   just to pass a control, and never rank designs from `settling_suspect` runs.
+- **Do not oversubscribe one GPU with many separate DEME processes.** Prefer
+  spatial batching (`--seeds` / `dynamics.deme_batch`) over parallel single-seed
+  runs, check `nvidia-smi` before spawning concurrent GPU workers, and cap
+  separate concurrent processes (e.g. via `BEANSIM_GPU_SLOTS=N` or CUDA MPS).
 - If CUDA is unavailable, run the scene checks, calibration/comparison/replay
   checks and name every skipped solver run explicitly.
 

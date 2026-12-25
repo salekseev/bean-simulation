@@ -57,3 +57,19 @@ separately; keep the starting poses, sensors, solver and all non-design
 parameters fixed. A repeated seed fixes placement, not GPU ordering. Repeat
 questionable DEME runs at 25 and 12.5 microseconds (`dt` in seconds).
 Never rank designs from runs flagged `settling_suspect`.
+
+## GPU batching and concurrency
+
+Single small pours (tens to hundreds of beans) leave a modern GPU largely idle
+and become launch- and sync-bound when many separate processes share one device.
+
+- **Batch seeds in one solver first:** pass all seeds to one `bean-simulation
+  run --seeds ...` (`dynamics.deme_batch`) call instead of spawning parallel
+  single-seed DEME processes.
+- **Screen wide sweeps on `--backend xpbd`**, then confirm finalists with
+  batched DEME.
+- **Cap separate concurrent GPU processes:** check `nvidia-smi` before launching
+  parallel GPU workers. Without CUDA MPS, keep separate DEME processes to 1–2;
+  with CUDA MPS, 2–4 is typically the sweet spot because each DEME process spins
+  two busy host threads (`dT` and `kT`). On Linux, set `BEANSIM_GPU_SLOTS=N` to
+  enforce an OS-level `flock` slot cap across `bean-simulation` processes.

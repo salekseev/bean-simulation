@@ -120,3 +120,49 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(sink_z, -30.0)
         self.assertLessEqual(low[2], sink_z)
         self.assertGreater(high[2], 30.0)
+
+    def test_gpu_slot_semaphore(self):
+        import os
+        import threading
+        import time
+
+        from bean_simulation.dynamics import _gpu_slot
+
+        # Unset env var is a no-op.
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BEANSIM_GPU_SLOTS", None)
+            os.environ.pop("BEANSIM_GPU_SLOT_HELD", None)
+            with _gpu_slot():
+                pass
+
+        # Planted invalid values are rejected.
+        for bad in ("0", "-1", "abc", "1.5"):
+            with self.subTest(bad=bad), patch.dict(os.environ, {"BEANSIM_GPU_SLOTS": bad, "BEANSIM_GPU_SLOT_HELD": ""}):
+                with self.assertRaises(ValueError):
+                    with _gpu_slot():
+                        pass
+
+        # Real flock semaphore caps concurrency to 2 and releases on exit.
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"BEANSIM_GPU_SLOTS": "2", "BEANSIM_GPU_SLOTS_DIR": tmp, "BEANSIM_GPU_SLOT_HELD": ""}
+            with patch.dict(os.environ, env):
+                entered = threading.Event()
+                with _gpu_slot(), _gpu_slot():
+                    def third():
+                        with _gpu_slot():
+                            entered.set()
+
+                    t = threading.Thread(target=third)
+                    t.start()
+                    self.assertFalse(entered.wait(0.15))
+                # Exiting the two outer slots lets the third acquire immediately.
+                self.assertTrue(entered.wait(2.0))
+                t.join(timeout=2.0)
+
+                # Nested BEANSIM_GPU_SLOT_HELD=1 does not deadlock even with 1 slot held.
+                with patch.dict(os.environ, {"BEANSIM_GPU_SLOTS": "1", "BEANSIM_GPU_SLOTS_DIR": tmp,
+                                             "BEANSIM_GPU_SLOT_HELD": ""}):
+                    with _gpu_slot():
+                        with patch.dict(os.environ, {"BEANSIM_GPU_SLOT_HELD": "1"}):
+                            with _gpu_slot():
+                                pass
